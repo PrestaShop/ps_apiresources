@@ -75,6 +75,16 @@ class GenerateApiTrackingTableCommand extends Command
         'DeleteWebserviceKeyCommand' => self::REASON_REPLACED_BY_ADMIN_API,
         'BulkDeleteWebserviceKeyCommand' => self::REASON_REPLACED_BY_ADMIN_API,
         'GetWebserviceKeyForEditing' => self::REASON_REPLACED_BY_ADMIN_API,
+        // The CMS page category breadcrumb, listing name and post-delete redirection target are
+        // three back office view helpers, and none of them is addressable over HTTP:
+        // GetCmsPageCategoryNameForListing takes no id at all and reads id_cms_category off the
+        // current request, falling back to the root category; GetCmsPageCategoriesForBreadcrumb
+        // returns an iterator-only Breadcrumb whose items expose a CmsPageCategoryId object;
+        // GetCmsPageParentCategoryIdForRedirection returns a CmsPageCategoryId object too. The
+        // names and the parent are already served by GET /cms-page-categories/{id}.
+        'GetCmsPageCategoryNameForListing' => self::REASON_BACK_OFFICE_UI,
+        'GetCmsPageCategoriesForBreadcrumb' => self::REASON_BACK_OFFICE_UI,
+        'GetCmsPageParentCategoryIdForRedirection' => self::REASON_BACK_OFFICE_UI,
     ];
 
     private const GRID_DEFINITION_NAMESPACE = 'PrestaShop\\PrestaShop\\Core\\Grid\\Definition\\Factory\\';
