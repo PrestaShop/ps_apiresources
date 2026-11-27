@@ -299,10 +299,12 @@ class CmsPageEndpointTest extends ApiTestCase
         $this->assertFalse($this->getItem('/cms-pages/' . $firstId, ['cms_page_read'])['displayed']);
         $this->assertTrue($this->getItem('/cms-pages/' . $lastId, ['cms_page_read'])['displayed']);
 
+        $this->updateItem('/cms-pages/' . $lastId . '/toggle-status', [], ['cms_page_write']);
         $this->updateItem('/cms-pages/bulk-enable', [
-            'cmsPageIds' => [$firstId, 999999],
+            'cmsPageIds' => [$firstId, 999999, $lastId],
         ], ['cms_page_write'], Response::HTTP_NOT_FOUND);
         $this->assertTrue($this->getItem('/cms-pages/' . $firstId, ['cms_page_read'])['displayed']);
+        $this->assertFalse($this->getItem('/cms-pages/' . $lastId, ['cms_page_read'])['displayed']);
 
         $this->bulkDeleteItems('/cms-pages/bulk-delete', [
             'cmsPageIds' => [$firstId, 999999, $lastId],
@@ -368,7 +370,7 @@ class CmsPageEndpointTest extends ApiTestCase
 
         $cmsPage = $this->createItem('/cms-pages', $data, ['cms_page_write']);
         $empty = ['en-US' => '', 'fr-FR' => ''];
-        $this->assertEquals([
+        $expectedCmsPage = [
             'cmsPageId' => $cmsPage['cmsPageId'],
             'cmsPageCategoryId' => 1,
             // The missing languages of the required fields take the value of the default language
@@ -380,7 +382,9 @@ class CmsPageEndpointTest extends ApiTestCase
             'indexedForSearch' => true,
             'displayed' => false,
             'shopIds' => [1],
-        ], $cmsPage);
+        ];
+        $this->assertEquals($expectedCmsPage, $cmsPage);
+        $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPage['cmsPageId'], ['cms_page_read']));
     }
 
     public function testPartialUpdateOneLanguageReplacesTheOthers(): void
