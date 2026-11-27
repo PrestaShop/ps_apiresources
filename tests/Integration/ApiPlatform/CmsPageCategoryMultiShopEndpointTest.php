@@ -94,11 +94,11 @@ class CmsPageCategoryMultiShopEndpointTest extends ApiTestCase
                 ],
             ],
         ];
-        $cmsPageCategory = $this->createItem('/cms-pages/categories', $this->getPayload(), ['cms_page_category_write'], Response::HTTP_CREATED, $contextOptions);
-        $this->assertSame([self::$secondShopId], $cmsPageCategory['shopIds']);
-
-        $readBack = $this->getItem('/cms-pages/categories/' . $cmsPageCategory['cmsPageCategoryId'], ['cms_page_category_read'], Response::HTTP_OK, $contextOptions);
-        $this->assertSame([self::$secondShopId], $readBack['shopIds']);
+        $payload = $this->getPayload();
+        $cmsPageCategory = $this->createItem('/cms-pages/categories', $payload, ['cms_page_category_write'], Response::HTTP_CREATED, $contextOptions);
+        $expectedCmsPageCategory = $this->expectedCmsPageCategory($cmsPageCategory['cmsPageCategoryId'], $payload, [self::$secondShopId]);
+        $this->assertEquals($expectedCmsPageCategory, $cmsPageCategory);
+        $this->assertEquals($expectedCmsPageCategory, $this->getItem('/cms-pages/categories/' . $cmsPageCategory['cmsPageCategoryId'], ['cms_page_category_read'], Response::HTTP_OK, $contextOptions));
     }
 
     public function testExplicitShopIdsAreKept(): void
@@ -115,12 +115,31 @@ class CmsPageCategoryMultiShopEndpointTest extends ApiTestCase
         $cmsPageCategory = $this->createItem('/cms-pages/categories', $payload, ['cms_page_category_write'], Response::HTTP_CREATED, [
             'extra' => ['parameters' => ['shopId' => self::$secondShopId]],
         ]);
-        $this->assertSame($shopIds, $cmsPageCategory['shopIds']);
-
-        $readBack = $this->getItem('/cms-pages/categories/' . $cmsPageCategory['cmsPageCategoryId'], ['cms_page_category_read'], Response::HTTP_OK, [
+        $expectedCmsPageCategory = $this->expectedCmsPageCategory($cmsPageCategory['cmsPageCategoryId'], $payload, $shopIds);
+        $this->assertEquals($expectedCmsPageCategory, $cmsPageCategory);
+        $this->assertEquals($expectedCmsPageCategory, $this->getItem('/cms-pages/categories/' . $cmsPageCategory['cmsPageCategoryId'], ['cms_page_category_read'], Response::HTTP_OK, [
             'extra' => ['parameters' => ['shopId' => self::DEFAULT_SHOP_ID]],
-        ]);
-        $this->assertSame($shopIds, $readBack['shopIds']);
+        ]));
+    }
+
+    /**
+     * The payload the API returns for a category created with getPayload() and the creation defaults
+     */
+    protected function expectedCmsPageCategory(int $cmsPageCategoryId, array $payload, array $shopIds): array
+    {
+        $empty = ['en-US' => '', 'fr-FR' => ''];
+
+        return [
+            'cmsPageCategoryId' => $cmsPageCategoryId,
+            'names' => $payload['names'],
+            'linkRewrites' => $payload['linkRewrites'],
+            'parentId' => $payload['parentId'],
+            'displayed' => true,
+            'descriptions' => $empty,
+            'metaTitles' => $empty,
+            'metaDescriptions' => $empty,
+            'shopIds' => $shopIds,
+        ];
     }
 
     protected function getPayload(): array

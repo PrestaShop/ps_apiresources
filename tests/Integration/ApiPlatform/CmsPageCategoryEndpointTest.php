@@ -254,6 +254,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
     public function testBulkDeleteCmsPageCategories(): void
     {
         $bulkIds = $this->createSeveral(['Bulk delete A', 'Bulk delete B']);
+        [$childId, $cmsPageId] = $this->createChildCategoryWithPage($bulkIds[0], 'bulk-delete-child');
 
         $this->bulkDeleteItems('/cms-pages/categories/bulk-delete', [
             'cmsPageCategoryIds' => $bulkIds,
@@ -262,6 +263,9 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         foreach ($bulkIds as $id) {
             $this->getItem('/cms-pages/categories/' . $id, ['cms_page_category_read'], Response::HTTP_NOT_FOUND);
         }
+        // Each category is deleted with its subcategories and their pages
+        $this->getItem('/cms-pages/categories/' . $childId, ['cms_page_category_read'], Response::HTTP_NOT_FOUND);
+        $this->getItem('/cms-pages/' . $cmsPageId, ['cms_page_read'], Response::HTTP_NOT_FOUND);
     }
 
     public function testBulkActionsWithInvalidCmsPageCategoryId(): void
@@ -297,10 +301,12 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         $this->assertFalse($this->getItem('/cms-pages/categories/' . $firstId, ['cms_page_category_read'])['displayed']);
         $this->assertTrue($this->getItem('/cms-pages/categories/' . $lastId, ['cms_page_category_read'])['displayed']);
 
+        $this->updateItem('/cms-pages/categories/' . $lastId . '/toggle-status', [], ['cms_page_category_write']);
         $this->updateItem('/cms-pages/categories/bulk-enable', [
-            'cmsPageCategoryIds' => [$firstId, 999999],
+            'cmsPageCategoryIds' => [$firstId, 999999, $lastId],
         ], ['cms_page_category_write'], Response::HTTP_NOT_FOUND);
         $this->assertTrue($this->getItem('/cms-pages/categories/' . $firstId, ['cms_page_category_read'])['displayed']);
+        $this->assertFalse($this->getItem('/cms-pages/categories/' . $lastId, ['cms_page_category_read'])['displayed']);
 
         $this->bulkDeleteItems('/cms-pages/categories/bulk-delete', [
             'cmsPageCategoryIds' => [$firstId, 999999, $lastId],
@@ -420,7 +426,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
 
         $cmsPageCategory = $this->createItem('/cms-pages/categories', $data, ['cms_page_category_write']);
         $empty = ['en-US' => '', 'fr-FR' => ''];
-        $this->assertEquals([
+        $expectedCmsPageCategory = [
             'cmsPageCategoryId' => $cmsPageCategory['cmsPageCategoryId'],
             // The missing languages of the required fields take the value of the default language
             'names' => ['en-US' => 'Default category EN', 'fr-FR' => 'Default category EN'],
@@ -431,7 +437,9 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
             'metaTitles' => $empty,
             'metaDescriptions' => $empty,
             'shopIds' => [1],
-        ], $cmsPageCategory);
+        ];
+        $this->assertEquals($expectedCmsPageCategory, $cmsPageCategory);
+        $this->assertEquals($expectedCmsPageCategory, $this->getItem('/cms-pages/categories/' . $cmsPageCategory['cmsPageCategoryId'], ['cms_page_category_read']));
     }
 
     public function testPartialUpdateOneLanguageReplacesTheOthers(): void
@@ -506,24 +514,11 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
     public function testDeleteCmsPageCategoryDeletesItsSubcategories(): void
     {
         [$parentId] = $this->createSeveral(['Cascade parent']);
-        $data = $this->getCreateData();
-        $data['parentId'] = $parentId;
-        $data['linkRewrites'] = ['en-US' => 'cascade-child-en', 'fr-FR' => 'cascade-child-fr'];
-        $childId = $this->createItem('/cms-pages/categories', $data, ['cms_page_category_write'])['cmsPageCategoryId'];
-        $cmsPageId = $this->createItem('/cms-pages', [
-            'cmsPageCategoryId' => $childId,
-            'titles' => ['en-US' => 'Cascade page', 'fr-FR' => 'Cascade page'],
-            'linkRewrites' => ['en-US' => 'cascade-page-en', 'fr-FR' => 'cascade-page-fr'],
-            'metaTitles' => ['en-US' => '', 'fr-FR' => ''],
-            'metaDescriptions' => ['en-US' => '', 'fr-FR' => ''],
-            'contents' => ['en-US' => '', 'fr-FR' => ''],
-            'indexedForSearch' => true,
-            'displayed' => true,
-            'shopIds' => [1],
-        ], ['cms_page_write'])['cmsPageId'];
+        [$childId, $cmsPageId] = $this->createChildCategoryWithPage($parentId, 'cascade');
 
         // The pages of the deleted subcategories are deleted too
         $this->deleteItem('/cms-pages/categories/' . $parentId, ['cms_page_category_write']);
+        $this->getItem('/cms-pages/categories/' . $parentId, ['cms_page_category_read'], Response::HTTP_NOT_FOUND);
         $this->getItem('/cms-pages/categories/' . $childId, ['cms_page_category_read'], Response::HTTP_NOT_FOUND);
         $this->getItem('/cms-pages/' . $cmsPageId, ['cms_page_read'], Response::HTTP_NOT_FOUND);
     }
@@ -553,6 +548,38 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         $this->assertEquals($this->expectedList($filters, [
             ['cmsPageCategoryId' => 1, 'name' => 'Home', 'description' => '', 'parentId' => null, 'displayed' => true, 'position' => 0],
         ]), $this->listItems('/cms-pages/categories', ['cms_page_category_read'], $filters));
+    }
+
+    public function testUpdateRootCmsPageCategory(): void
+    {
+        // The root category can be read back from PrestaShop 9.2.2 (PrestaShop/PrestaShop#43269): its update and its
+        // toggle were applied but answered 500 before
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        // Every language is sent: the fixture of the root category has no fr-FR row, the language is added by the
+        // test after the install
+        $patchData = [
+            'names' => ['en-US' => 'Home', 'fr-FR' => 'Accueil'],
+            'linkRewrites' => ['en-US' => 'home', 'fr-FR' => 'accueil'],
+            'descriptions' => ['en-US' => 'Root description', 'fr-FR' => 'Description racine'],
+            'metaTitles' => ['en-US' => 'Root meta title', 'fr-FR' => 'Titre meta racine'],
+            'metaDescriptions' => ['en-US' => 'Root meta description', 'fr-FR' => 'Description meta racine'],
+        ];
+        $expectedRoot = array_merge([
+            'cmsPageCategoryId' => 1,
+            'names' => [],
+            'linkRewrites' => [],
+            'parentId' => null,
+            'displayed' => true,
+        ], $patchData, ['shopIds' => [1]]);
+        $this->assertSame($expectedRoot, $this->partialUpdateItem('/cms-pages/categories/1', $patchData, ['cms_page_category_write']));
+        $this->assertSame($expectedRoot, $this->getItem('/cms-pages/categories/1', ['cms_page_category_read']));
+
+        $expectedRoot['displayed'] = false;
+        $this->assertSame($expectedRoot, $this->updateItem('/cms-pages/categories/1/toggle-status', [], ['cms_page_category_write']));
+        $this->assertSame($expectedRoot, $this->getItem('/cms-pages/categories/1', ['cms_page_category_read']));
+
+        DatabaseDump::restoreTables(['cms_category', 'cms_category_lang', 'cms_category_shop']);
     }
 
     public function testMoveCmsPageCategoryAndPage(): void
@@ -646,6 +673,30 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
                 'message' => 'This value should be of type integer.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    /**
+     * @return int[] the ids of the child category and of its page
+     */
+    private function createChildCategoryWithPage(int $parentId, string $linkRewrite): array
+    {
+        $data = $this->getCreateData();
+        $data['parentId'] = $parentId;
+        $data['linkRewrites'] = ['en-US' => $linkRewrite . '-child-en', 'fr-FR' => $linkRewrite . '-child-fr'];
+        $childId = $this->createItem('/cms-pages/categories', $data, ['cms_page_category_write'])['cmsPageCategoryId'];
+        $cmsPageId = $this->createItem('/cms-pages', [
+            'cmsPageCategoryId' => $childId,
+            'titles' => ['en-US' => 'Child page', 'fr-FR' => 'Child page'],
+            'linkRewrites' => ['en-US' => $linkRewrite . '-page-en', 'fr-FR' => $linkRewrite . '-page-fr'],
+            'metaTitles' => ['en-US' => '', 'fr-FR' => ''],
+            'metaDescriptions' => ['en-US' => '', 'fr-FR' => ''],
+            'contents' => ['en-US' => '', 'fr-FR' => ''],
+            'indexedForSearch' => true,
+            'displayed' => true,
+            'shopIds' => [1],
+        ], ['cms_page_write'])['cmsPageId'];
+
+        return [$childId, $cmsPageId];
     }
 
     /**

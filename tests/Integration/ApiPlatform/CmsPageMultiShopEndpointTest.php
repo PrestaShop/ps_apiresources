@@ -88,11 +88,11 @@ class CmsPageMultiShopEndpointTest extends ApiTestCase
     public function testShopIdsDefaultToTheContextShops(): void
     {
         $contextOptions = $this->getShopContextOptions(self::$secondShopId);
-        $cmsPage = $this->createItem('/cms-pages', $this->getPayload('context-shops'), ['cms_page_write'], Response::HTTP_CREATED, $contextOptions);
-        $this->assertSame([self::$secondShopId], $cmsPage['shopIds']);
-
-        $readBack = $this->getItem('/cms-pages/' . $cmsPage['cmsPageId'], ['cms_page_read'], Response::HTTP_OK, $contextOptions);
-        $this->assertSame([self::$secondShopId], $readBack['shopIds']);
+        $payload = $this->getPayload('context-shops');
+        $cmsPage = $this->createItem('/cms-pages', $payload, ['cms_page_write'], Response::HTTP_CREATED, $contextOptions);
+        $expectedCmsPage = $this->expectedCmsPage($cmsPage['cmsPageId'], $payload, [self::$secondShopId]);
+        $this->assertEquals($expectedCmsPage, $cmsPage);
+        $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPage['cmsPageId'], ['cms_page_read'], Response::HTTP_OK, $contextOptions));
     }
 
     public function testExplicitShopIdsAreKept(): void
@@ -102,10 +102,9 @@ class CmsPageMultiShopEndpointTest extends ApiTestCase
         $shopIds = [self::DEFAULT_SHOP_ID, self::$secondShopId];
         $payload = $this->getPayload('explicit-shops') + ['shopIds' => $shopIds];
         $cmsPage = $this->createItem('/cms-pages', $payload, ['cms_page_write'], Response::HTTP_CREATED, $contextOptions);
-        $this->assertSame($shopIds, $cmsPage['shopIds']);
-
-        $readBack = $this->getItem('/cms-pages/' . $cmsPage['cmsPageId'], ['cms_page_read'], Response::HTTP_OK, $this->getShopContextOptions(self::DEFAULT_SHOP_ID));
-        $this->assertSame($shopIds, $readBack['shopIds']);
+        $expectedCmsPage = $this->expectedCmsPage($cmsPage['cmsPageId'], $payload, $shopIds);
+        $this->assertEquals($expectedCmsPage, $cmsPage);
+        $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPage['cmsPageId'], ['cms_page_read'], Response::HTTP_OK, $this->getShopContextOptions(self::DEFAULT_SHOP_ID)));
     }
 
     protected function getShopContextOptions(int $shopId): array
@@ -116,6 +115,27 @@ class CmsPageMultiShopEndpointTest extends ApiTestCase
                     'shopId' => $shopId,
                 ],
             ],
+        ];
+    }
+
+    /**
+     * The payload the API returns for a page created with getPayload() and the creation defaults
+     */
+    protected function expectedCmsPage(int $cmsPageId, array $payload, array $shopIds): array
+    {
+        $empty = ['en-US' => '', 'fr-FR' => ''];
+
+        return [
+            'cmsPageId' => $cmsPageId,
+            'cmsPageCategoryId' => $payload['cmsPageCategoryId'],
+            'titles' => $payload['titles'],
+            'linkRewrites' => $payload['linkRewrites'],
+            'metaTitles' => $empty,
+            'metaDescriptions' => $empty,
+            'contents' => $empty,
+            'indexedForSearch' => true,
+            'displayed' => false,
+            'shopIds' => $shopIds,
         ];
     }
 
