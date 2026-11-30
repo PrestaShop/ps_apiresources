@@ -621,21 +621,16 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
      */
     private function expectedList(array $filters, array $items, string $orderBy = 'position', string $sortOrder = 'asc'): array
     {
-        $expected = [
+        return [
             'totalItems' => count($items),
             'orderBy' => $orderBy,
             'sortOrder' => $sortOrder,
             'limit' => 50,
-            'offset' => 0,
+            // The first page has a null offset before PrestaShop 9.2.2, kept by the skip_null_values of the list
+            'offset' => self::isVersionUnder('9.2.2') ? null : 0,
             'filters' => $filters,
             'items' => $items,
         ];
-        if (self::isVersionUnder('9.2.2')) {
-            // The first page has a null offset the serializer drops, PrestaShop 9.2.2 returns 0
-            unset($expected['offset']);
-        }
-
-        return $expected;
     }
 
     public function testDeleteRootCmsPageCategory(): void
