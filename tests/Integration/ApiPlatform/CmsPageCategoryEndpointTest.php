@@ -525,9 +525,18 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
 
     public function testGetRootCmsPageCategory(): void
     {
-        // The core builds the root category without parent from PrestaShop 9.2.2 (PrestaShop/PrestaShop#43269),
-        // reading it answered 500 before
-        $this->markTestSkippedByMinVersion('9.2.2');
+        // The list returns a null parent on every version, while the grid gives 0
+        $filters = ['cmsPageCategoryId' => 1];
+        $this->assertEquals($this->expectedList($filters, [
+            ['cmsPageCategoryId' => 1, 'name' => 'Home', 'description' => '', 'parentId' => null, 'displayed' => true, 'position' => 0],
+        ]), $this->listItems('/cms-pages/categories', ['cms_page_category_read'], $filters));
+
+        // The core builds the root category without parent from PrestaShop 9.2.2 (PrestaShop/PrestaShop#43269)
+        if (self::isVersionUnder('9.2.2')) {
+            $this->getItem('/cms-pages/categories/1', ['cms_page_category_read'], Response::HTTP_INTERNAL_SERVER_ERROR);
+
+            return;
+        }
 
         // The fixture of the root category has no fr-FR row: the language is added by the test after the install
         $emptyTexts = ['en-US' => ''];
@@ -542,20 +551,10 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
             'metaDescriptions' => $emptyTexts,
             'shopIds' => [1],
         ], $this->getItem('/cms-pages/categories/1', ['cms_page_category_read']));
-
-        // The list returns null too, while the grid gives 0
-        $filters = ['cmsPageCategoryId' => 1];
-        $this->assertEquals($this->expectedList($filters, [
-            ['cmsPageCategoryId' => 1, 'name' => 'Home', 'description' => '', 'parentId' => null, 'displayed' => true, 'position' => 0],
-        ]), $this->listItems('/cms-pages/categories', ['cms_page_category_read'], $filters));
     }
 
     public function testUpdateRootCmsPageCategory(): void
     {
-        // The root category can be read back from PrestaShop 9.2.2 (PrestaShop/PrestaShop#43269): its update and its
-        // toggle were applied but answered 500 before
-        $this->markTestSkippedByMinVersion('9.2.2');
-
         // Every language is sent: the fixture of the root category has no fr-FR row, the language is added by the
         // test after the install
         $patchData = [
@@ -572,12 +571,27 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
             'parentId' => null,
             'displayed' => true,
         ], $patchData, ['shopIds' => [1]]);
-        $this->assertSame($expectedRoot, $this->partialUpdateItem('/cms-pages/categories/1', $patchData, ['cms_page_category_write']));
-        $this->assertSame($expectedRoot, $this->getItem('/cms-pages/categories/1', ['cms_page_category_read']));
 
-        $expectedRoot['displayed'] = false;
-        $this->assertSame($expectedRoot, $this->updateItem('/cms-pages/categories/1/toggle-status', [], ['cms_page_category_write']));
-        $this->assertSame($expectedRoot, $this->getItem('/cms-pages/categories/1', ['cms_page_category_read']));
+        if (self::isVersionUnder('9.2.2')) {
+            // The root category cannot be read back before PrestaShop 9.2.2 (PrestaShop/PrestaShop#43269): its update
+            // and its toggle are applied but answer 500, the list shows their effect
+            $filters = ['cmsPageCategoryId' => 1];
+            $expectedListItem = ['cmsPageCategoryId' => 1, 'name' => 'Home', 'description' => 'Root description', 'parentId' => null, 'displayed' => true, 'position' => 0];
+
+            $this->partialUpdateItem('/cms-pages/categories/1', $patchData, ['cms_page_category_write'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            $this->assertEquals($this->expectedList($filters, [$expectedListItem]), $this->listItems('/cms-pages/categories', ['cms_page_category_read'], $filters));
+
+            $this->updateItem('/cms-pages/categories/1/toggle-status', [], ['cms_page_category_write'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            $expectedListItem['displayed'] = false;
+            $this->assertEquals($this->expectedList($filters, [$expectedListItem]), $this->listItems('/cms-pages/categories', ['cms_page_category_read'], $filters));
+        } else {
+            $this->assertSame($expectedRoot, $this->partialUpdateItem('/cms-pages/categories/1', $patchData, ['cms_page_category_write']));
+            $this->assertSame($expectedRoot, $this->getItem('/cms-pages/categories/1', ['cms_page_category_read']));
+
+            $expectedRoot['displayed'] = false;
+            $this->assertSame($expectedRoot, $this->updateItem('/cms-pages/categories/1/toggle-status', [], ['cms_page_category_write']));
+            $this->assertSame($expectedRoot, $this->getItem('/cms-pages/categories/1', ['cms_page_category_read']));
+        }
 
         DatabaseDump::restoreTables(['cms_category', 'cms_category_lang', 'cms_category_shop']);
     }
