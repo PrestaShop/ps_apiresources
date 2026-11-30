@@ -103,8 +103,8 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
                 'fr-FR' => 'Meta title FR',
             ],
             'metaDescriptions' => [
-                'en-US' => '',
-                'fr-FR' => '',
+                'en-US' => 'Meta description EN',
+                'fr-FR' => 'Meta description FR',
             ],
             'shopIds' => [1],
         ];
@@ -338,6 +338,23 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
                 'message' => 'The field linkRewrites is required at least in your default language.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testCmsPageCategoryWithInvalidLocalizedValues(): void
+    {
+        $invalidData = $this->getCreateData();
+        $invalidData['names']['en-US'] = 'Name with {invalid} characters';
+        $invalidData['linkRewrites']['en-US'] = 'not a link rewrite';
+        $invalidData['descriptions']['en-US'] = '<script>alert(1)</script>';
+        $invalidData['metaTitles']['en-US'] = str_repeat('a', 256);
+        $invalidData['metaDescriptions']['en-US'] = 'Description with {invalid} characters';
+
+        $validationErrorsResponse = $this->createItem('/cms-pages/categories', $invalidData, ['cms_page_category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertIsArray($validationErrorsResponse);
+        $this->assertEquals(
+            ['names[en-US]', 'linkRewrites[en-US]', 'descriptions[en-US]', 'metaTitles[en-US]', 'metaDescriptions[en-US]'],
+            array_column($validationErrorsResponse, 'propertyPath')
+        );
     }
 
     public function testInvalidCmsPageCategoryParent(): void
