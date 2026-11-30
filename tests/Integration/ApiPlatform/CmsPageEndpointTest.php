@@ -283,6 +283,7 @@ class CmsPageEndpointTest extends ApiTestCase
             [[0], 'cmsPageIds[0]', 'This value should be positive.'],
             [['3abc'], 'cmsPageIds[0]', 'This value should be of type integer.'],
             [[], 'cmsPageIds', 'This value should not be blank.'],
+            [[1, 1], 'cmsPageIds', 'This collection should contain only unique elements.'],
         ];
         foreach ($invalidIds as [$ids, $propertyPath, $message]) {
             $expectedErrors = [['propertyPath' => $propertyPath, 'message' => $message]];
