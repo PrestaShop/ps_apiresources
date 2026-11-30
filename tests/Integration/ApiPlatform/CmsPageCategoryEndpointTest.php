@@ -533,7 +533,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
 
         // The core builds the root category without parent from PrestaShop 9.2.2 (PrestaShop/PrestaShop#43269)
         if (self::isVersionUnder('9.2.2')) {
-            $this->getItem('/cms-pages/categories/1', ['cms_page_category_read'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            $this->getItem('/cms-pages/categories/1', ['cms_page_category_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
             return;
         }
@@ -574,14 +574,14 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
 
         if (self::isVersionUnder('9.2.2')) {
             // The root category cannot be read back before PrestaShop 9.2.2 (PrestaShop/PrestaShop#43269): its update
-            // and its toggle are applied but answer 500, the list shows their effect
+            // and its toggle are applied but answer 422, the list shows their effect
             $filters = ['cmsPageCategoryId' => 1];
             $expectedListItem = ['cmsPageCategoryId' => 1, 'name' => 'Home', 'description' => 'Root description', 'parentId' => null, 'displayed' => true, 'position' => 0];
 
-            $this->partialUpdateItem('/cms-pages/categories/1', $patchData, ['cms_page_category_write'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            $this->partialUpdateItem('/cms-pages/categories/1', $patchData, ['cms_page_category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
             $this->assertEquals($this->expectedList($filters, [$expectedListItem]), $this->listItems('/cms-pages/categories', ['cms_page_category_read'], $filters));
 
-            $this->updateItem('/cms-pages/categories/1/toggle-status', [], ['cms_page_category_write'], Response::HTTP_INTERNAL_SERVER_ERROR);
+            $this->updateItem('/cms-pages/categories/1/toggle-status', [], ['cms_page_category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
             $expectedListItem['displayed'] = false;
             $this->assertEquals($this->expectedList($filters, [$expectedListItem]), $this->listItems('/cms-pages/categories', ['cms_page_category_read'], $filters));
         } else {
