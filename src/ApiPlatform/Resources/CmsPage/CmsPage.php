@@ -26,7 +26,10 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\RequestBody;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\CleanHtml;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\DefaultLanguage;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\IsUrlRewrite;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
 use PrestaShop\PrestaShop\Core\Domain\CmsPage\Command\AddCmsPageCommand;
 use PrestaShop\PrestaShop\Core\Domain\CmsPage\Command\DeleteCmsPageCommand;
 use PrestaShop\PrestaShop\Core\Domain\CmsPage\Command\EditCmsPageCommand;
@@ -43,6 +46,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Serializer\Exception\UnexpectedValueException;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
@@ -148,28 +152,61 @@ class CmsPage
     #[Assert\Positive]
     public int $cmsPageCategoryId;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
     #[DefaultLanguage(groups: ['Create'], fieldName: 'titles')]
     #[DefaultLanguage(groups: ['Update'], fieldName: 'titles', allowNull: true)]
+    #[Assert\All(constraints: [
+        new TypedRegex(['type' => TypedRegex::TYPE_GENERIC_NAME]),
+        new Assert\Length(max: 255),
+    ])]
     public array $titles;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
     #[DefaultLanguage(groups: ['Create'], fieldName: 'linkRewrites')]
     #[DefaultLanguage(groups: ['Update'], fieldName: 'linkRewrites', allowNull: true)]
+    #[Assert\All(constraints: [
+        new IsUrlRewrite(),
+        new Assert\Length(max: 128),
+    ])]
     public array $linkRewrites;
 
-    // The NotNull constraints of the Create group answer 422 instead of the 400 of a missing constructor argument
-    // on the cores older than 9.2.0, which ignore CREATE_DEFAULT_VALUES
+    /**
+     * The NotNull constraints of the Create group answer 422 instead of the 400 of a missing constructor argument
+     * on the cores older than 9.2.0, which ignore CREATE_DEFAULT_VALUES
+     *
+     * @var string[]
+     */
     #[LocalizedValue]
     #[Assert\NotNull(groups: ['Create'])]
+    #[Assert\All(constraints: [
+        new TypedRegex(['type' => TypedRegex::TYPE_GENERIC_NAME]),
+        new Assert\Length(max: 255),
+    ])]
     public array $metaTitles;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
     #[Assert\NotNull(groups: ['Create'])]
+    #[Assert\All(constraints: [
+        new TypedRegex(['type' => TypedRegex::TYPE_GENERIC_NAME]),
+        new Assert\Length(max: 512),
+    ])]
     public array $metaDescriptions;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
     #[Assert\NotNull(groups: ['Create'])]
+    #[Assert\All(constraints: [new CleanHtml()])]
     public array $contents;
 
     // The schema keeps the boolean type that the compatibility setters below would widen to their union
@@ -267,18 +304,28 @@ class CmsPage
     ];
 
     // Up to PrestaShop 9.2.1 the query result exposes the booleans as strings ("1"/"0"): the core casts them from
-    // 9.2.2 (QueryResultSerializerTrait), remove these setters once 9.2.2 is the minimum version
+    // 9.2.2 (QueryResultSerializerTrait), remove these setters once 9.2.2 is the minimum version. They widen the
+    // accepted request type too, so anything but a boolean, 0/1 or "0"/"1" is refused rather than cast.
     public function setIndexedForSearch(string|int|bool $indexedForSearch): self
     {
-        $this->indexedForSearch = (bool) $indexedForSearch;
+        $this->indexedForSearch = self::toBool($indexedForSearch, 'indexedForSearch');
 
         return $this;
     }
 
     public function setDisplayed(string|int|bool $displayed): self
     {
-        $this->displayed = (bool) $displayed;
+        $this->displayed = self::toBool($displayed, 'displayed');
 
         return $this;
+    }
+
+    private static function toBool(string|int|bool $value, string $field): bool
+    {
+        return match ($value) {
+            true, 1, '1' => true,
+            false, 0, '0' => false,
+            default => throw new UnexpectedValueException(sprintf('The "%s" field expects a boolean, %s given.', $field, json_encode($value))),
+        };
     }
 }

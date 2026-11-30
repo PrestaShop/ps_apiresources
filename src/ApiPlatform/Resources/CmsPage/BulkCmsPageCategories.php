@@ -48,7 +48,10 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Delete several CMS page categories.',
                 description: 'Deletes the listed categories. Each category is deleted with all its subcategories and '
                     . 'all their pages. The handler stops at the first unknown category with a 404: the categories '
-                    . 'listed before it are already deleted, the following ones are not.',
+                    . 'listed before it are already deleted, the following ones are not. A category listed after one '
+                    . 'of its ancestors is already gone when its turn comes: the request answers 404 although every '
+                    . 'listed category is deleted. The root category cannot be deleted: it answers 422, the categories '
+                    . 'listed before it are already deleted.',
             ),
         ),
         // Deliberate deviation from ADR 0023 (one PATCH bulk-update-status with the value in the body): the core only
@@ -95,6 +98,7 @@ class BulkCmsPageCategories
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank]
+    #[Assert\Unique]
     #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
     public array $cmsPageCategoryIds;
 }

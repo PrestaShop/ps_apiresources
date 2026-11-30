@@ -107,6 +107,18 @@ class CmsPageMultiShopEndpointTest extends ApiTestCase
         $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPage['cmsPageId'], ['cms_page_read'], Response::HTTP_OK, $this->getShopContextOptions(self::DEFAULT_SHOP_ID)));
     }
 
+    public function testPartialUpdateShopIds(): void
+    {
+        $contextOptions = $this->getShopContextOptions(self::$secondShopId);
+        $payload = $this->getPayload('updated-shops') + ['shopIds' => [self::$secondShopId]];
+        $cmsPageId = $this->createItem('/cms-pages', $payload, ['cms_page_write'], Response::HTTP_CREATED, $contextOptions)['cmsPageId'];
+
+        $shopIds = [self::DEFAULT_SHOP_ID, self::$secondShopId];
+        $expectedCmsPage = $this->expectedCmsPage($cmsPageId, $payload, $shopIds);
+        $this->assertEquals($expectedCmsPage, $this->partialUpdateItem('/cms-pages/' . $cmsPageId, ['shopIds' => $shopIds], ['cms_page_write'], Response::HTTP_OK, $contextOptions));
+        $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPageId, ['cms_page_read'], Response::HTTP_OK, $this->getShopContextOptions(self::DEFAULT_SHOP_ID)));
+    }
+
     protected function getShopContextOptions(int $shopId): array
     {
         return [

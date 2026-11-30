@@ -25,7 +25,10 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\CmsPage;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\CleanHtml;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\DefaultLanguage;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\IsUrlRewrite;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
 use PrestaShop\PrestaShop\Core\Domain\CmsPageCategory\Command\AddCmsPageCategoryCommand;
 use PrestaShop\PrestaShop\Core\Domain\CmsPageCategory\Command\DeleteCmsPageCategoryCommand;
 use PrestaShop\PrestaShop\Core\Domain\CmsPageCategory\Command\EditCmsPageCategoryCommand;
@@ -40,6 +43,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Serializer\Exception\UnexpectedValueException;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
@@ -134,14 +138,28 @@ class CmsPageCategory
     #[ApiProperty(identifier: true)]
     public int $cmsPageCategoryId;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
     #[DefaultLanguage(groups: ['Create'], fieldName: 'names')]
     #[DefaultLanguage(groups: ['Update'], fieldName: 'names', allowNull: true)]
+    #[Assert\All(constraints: [
+        new TypedRegex(['type' => TypedRegex::TYPE_CATALOG_NAME]),
+        new Assert\Length(max: 64),
+    ])]
     public array $names;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
     #[DefaultLanguage(groups: ['Create'], fieldName: 'linkRewrites')]
     #[DefaultLanguage(groups: ['Update'], fieldName: 'linkRewrites', allowNull: true)]
+    #[Assert\All(constraints: [
+        new IsUrlRewrite(),
+        new Assert\Length(max: 64),
+    ])]
     public array $linkRewrites;
 
     #[ApiProperty(openapiContext: [
@@ -159,14 +177,32 @@ class CmsPageCategory
     #[Assert\NotNull(groups: ['Create'])]
     public bool $displayed;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
     #[Assert\NotNull(groups: ['Create'])]
+    #[Assert\All(constraints: [new CleanHtml()])]
     public array $descriptions;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
+    #[Assert\All(constraints: [
+        new TypedRegex(['type' => TypedRegex::TYPE_GENERIC_NAME]),
+        new Assert\Length(max: 255),
+    ])]
     public array $metaTitles;
 
+    /**
+     * @var string[]
+     */
     #[LocalizedValue]
+    #[Assert\All(constraints: [
+        new TypedRegex(['type' => TypedRegex::TYPE_GENERIC_NAME]),
+        new Assert\Length(max: 512),
+    ])]
     public array $metaDescriptions;
 
     /**
@@ -210,7 +246,7 @@ class CmsPageCategory
     ];
 
     // Up to PrestaShop 9.2.1 the query result may expose the status as a string ("1"/"0"): the core casts it from
-    // 9.2.2 (QueryResultSerializerTrait), remove this setter once 9.2.2 is the minimum version
+    // 9.2.2 (QueryResultSerializerTrait), remove this setter once 9.2.2 is the minimum version.
     public function setDisplayed(string|int|bool $displayed): self
     {
         $this->displayed = (bool) $displayed;

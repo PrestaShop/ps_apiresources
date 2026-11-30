@@ -91,8 +91,8 @@ class CmsPageEndpointTest extends ApiTestCase
                 'fr-FR' => 'Meta title FR',
             ],
             'metaDescriptions' => [
-                'en-US' => '',
-                'fr-FR' => '',
+                'en-US' => 'Meta description EN',
+                'fr-FR' => 'Meta description FR',
             ],
             'linkRewrites' => [
                 'en-US' => 'page-en',
@@ -105,6 +105,30 @@ class CmsPageEndpointTest extends ApiTestCase
             'indexedForSearch' => true,
             'displayed' => true,
             'shopIds' => [1],
+        ];
+    }
+
+    private function getPartialUpdateData(): array
+    {
+        return [
+            'titles' => [
+                'en-US' => 'Updated page EN',
+                'fr-FR' => 'Updated page FR',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'updated-page-en',
+                'fr-FR' => 'updated-page-fr',
+            ],
+            'metaTitles' => [
+                'en-US' => 'Updated meta title EN',
+                'fr-FR' => 'Updated meta title FR',
+            ],
+            'metaDescriptions' => [
+                'en-US' => 'Updated meta description EN',
+                'fr-FR' => 'Updated meta description FR',
+            ],
+            'displayed' => false,
+            'indexedForSearch' => false,
         ];
     }
 
@@ -142,14 +166,7 @@ class CmsPageEndpointTest extends ApiTestCase
      */
     public function testPartialUpdateCmsPage(int $cmsPageId): int
     {
-        $patchData = [
-            'titles' => [
-                'en-US' => 'Updated page EN',
-                'fr-FR' => 'Updated page FR',
-            ],
-            'displayed' => false,
-            'indexedForSearch' => false,
-        ];
+        $patchData = $this->getPartialUpdateData();
 
         // The fields and languages not sent are untouched
         $updatedCmsPage = $this->partialUpdateItem('/cms-pages/' . $cmsPageId, $patchData, ['cms_page_write']);
@@ -169,14 +186,7 @@ class CmsPageEndpointTest extends ApiTestCase
     {
         // Status is currently false (set by the partial update), toggling it should enable it back.
         // The toggle replays the query of the GET, so it answers with the entity it flipped.
-        $expectedCmsPage = $this->expectedCmsPage($cmsPageId, [
-            'titles' => [
-                'en-US' => 'Updated page EN',
-                'fr-FR' => 'Updated page FR',
-            ],
-            'displayed' => true,
-            'indexedForSearch' => false,
-        ]);
+        $expectedCmsPage = $this->expectedCmsPage($cmsPageId, ['displayed' => true] + $this->getPartialUpdateData());
         $toggled = $this->updateItem('/cms-pages/' . $cmsPageId . '/toggle-status', [], ['cms_page_write']);
         $this->assertEquals($expectedCmsPage, $toggled);
 
@@ -202,8 +212,8 @@ class CmsPageEndpointTest extends ApiTestCase
             [
                 'cmsPageId' => $cmsPageId,
                 'title' => 'Updated page EN',
-                'linkRewrite' => 'page-en',
-                'metaTitle' => 'Meta title EN',
+                'linkRewrite' => 'updated-page-en',
+                'metaTitle' => 'Updated meta title EN',
                 'cmsPageCategoryId' => 1,
                 'displayed' => true,
             ],
@@ -445,6 +455,23 @@ class CmsPageEndpointTest extends ApiTestCase
                 'message' => 'The field linkRewrites is required at least in your default language.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testCmsPageWithInvalidLocalizedValues(): void
+    {
+        $invalidData = $this->getCreateData();
+        $invalidData['titles']['en-US'] = 'Title with <invalid> characters';
+        $invalidData['linkRewrites']['en-US'] = 'not a link rewrite';
+        $invalidData['metaTitles']['en-US'] = str_repeat('a', 256);
+        $invalidData['metaDescriptions']['en-US'] = 'Description with {invalid} characters';
+        $invalidData['contents']['en-US'] = '<script>alert(1)</script>';
+
+        $validationErrorsResponse = $this->createItem('/cms-pages', $invalidData, ['cms_page_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertIsArray($validationErrorsResponse);
+        $this->assertEquals(
+            ['titles[en-US]', 'linkRewrites[en-US]', 'metaTitles[en-US]', 'metaDescriptions[en-US]', 'contents[en-US]'],
+            array_column($validationErrorsResponse, 'propertyPath')
+        );
     }
 
     public function testListCmsPagesWithFiltersAndOrder(): void
