@@ -65,6 +65,8 @@ class CmsPageCategoryList
 
     public string $description;
 
+    // The schema keeps the null of the root category that the int setter below would drop
+    #[ApiProperty(schema: ['type' => ['integer', 'null']])]
     public ?int $parentId;
 
     public bool $displayed;
