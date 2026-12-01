@@ -351,11 +351,13 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         $invalidData['metaDescriptions']['en-US'] = 'Description with {invalid} characters';
 
         $validationErrorsResponse = $this->createItem('/cms-pages/categories', $invalidData, ['cms_page_category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->assertIsArray($validationErrorsResponse);
-        $this->assertEquals(
-            ['names[en-US]', 'linkRewrites[en-US]', 'descriptions[en-US]', 'metaTitles[en-US]', 'metaDescriptions[en-US]'],
-            array_column($validationErrorsResponse, 'propertyPath')
-        );
+        $this->assertValidationErrors([
+            ['propertyPath' => 'names[en-US]', 'message' => '"Name with {invalid} characters" is invalid'],
+            ['propertyPath' => 'linkRewrites[en-US]', 'message' => '"not a link rewrite" is invalid.'],
+            ['propertyPath' => 'descriptions[en-US]', 'message' => '"<script>alert(1)</script>" is invalid.'],
+            ['propertyPath' => 'metaTitles[en-US]', 'message' => 'This value is too long. It should have 255 characters or less.'],
+            ['propertyPath' => 'metaDescriptions[en-US]', 'message' => '"Description with {invalid} characters" is invalid'],
+        ], $validationErrorsResponse);
     }
 
     public function testInvalidCmsPageCategoryParent(): void
