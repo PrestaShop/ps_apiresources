@@ -477,6 +477,27 @@ class CmsPageEndpointTest extends ApiTestCase
         ], $validationErrorsResponse);
     }
 
+    public function testCmsPageWithNonBooleanFlags(): void
+    {
+        [$cmsPageId] = $this->createSeveral(['Non boolean page']);
+        $expectedCmsPage = $this->expectedCmsPage($cmsPageId, [
+            'titles' => ['en-US' => 'Non boolean page', 'fr-FR' => 'Non boolean page'],
+            'linkRewrites' => ['en-US' => 'bulk-0-en', 'fr-FR' => 'bulk-0-fr'],
+        ]);
+
+        // The compatibility setters refuse what the legacy model would cast ("yes" stored as false)
+        foreach (['displayed', 'indexedForSearch'] as $field) {
+            foreach (['yes', 'false', 2] as $value) {
+                $data = $this->getCreateData();
+                $data[$field] = $value;
+                $this->createItem('/cms-pages', $data, ['cms_page_write'], Response::HTTP_BAD_REQUEST);
+                $this->partialUpdateItem('/cms-pages/' . $cmsPageId, [$field => $value], ['cms_page_write'], Response::HTTP_BAD_REQUEST);
+            }
+        }
+
+        $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPageId, ['cms_page_read']));
+    }
+
     public function testListCmsPagesWithFiltersAndOrder(): void
     {
         [$cmsPageId] = $this->createSeveral(['Filtered page']);
