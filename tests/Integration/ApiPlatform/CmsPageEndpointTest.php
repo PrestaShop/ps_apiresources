@@ -468,11 +468,13 @@ class CmsPageEndpointTest extends ApiTestCase
         $invalidData['contents']['en-US'] = '<script>alert(1)</script>';
 
         $validationErrorsResponse = $this->createItem('/cms-pages', $invalidData, ['cms_page_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->assertIsArray($validationErrorsResponse);
-        $this->assertEquals(
-            ['titles[en-US]', 'linkRewrites[en-US]', 'metaTitles[en-US]', 'metaDescriptions[en-US]', 'contents[en-US]'],
-            array_column($validationErrorsResponse, 'propertyPath')
-        );
+        $this->assertValidationErrors([
+            ['propertyPath' => 'titles[en-US]', 'message' => '"Title with <invalid> characters" is invalid'],
+            ['propertyPath' => 'linkRewrites[en-US]', 'message' => '"not a link rewrite" is invalid.'],
+            ['propertyPath' => 'metaTitles[en-US]', 'message' => 'This value is too long. It should have 255 characters or less.'],
+            ['propertyPath' => 'metaDescriptions[en-US]', 'message' => '"Description with {invalid} characters" is invalid'],
+            ['propertyPath' => 'contents[en-US]', 'message' => '"<script>alert(1)</script>" is invalid.'],
+        ], $validationErrorsResponse);
     }
 
     public function testListCmsPagesWithFiltersAndOrder(): void
