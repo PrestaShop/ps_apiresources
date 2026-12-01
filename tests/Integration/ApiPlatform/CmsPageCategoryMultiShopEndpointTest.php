@@ -29,7 +29,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\ConfigurationResetter;
 use Tests\Resources\Resetter\FeatureFlagResetter;
-use Tests\Resources\Resetter\LanguageResetter;
 use Tests\Resources\Resetter\ShopResetter;
 
 /**
@@ -50,8 +49,6 @@ class CmsPageCategoryMultiShopEndpointTest extends ApiTestCase
         }
 
         parent::setUpBeforeClass();
-        LanguageResetter::resetLanguages();
-        self::addLanguageByLocale('fr-FR');
         ShopResetter::resetShops();
         ConfigurationResetter::resetConfiguration();
         self::restoreCmsCategoryTables();
@@ -68,7 +65,6 @@ class CmsPageCategoryMultiShopEndpointTest extends ApiTestCase
     public static function tearDownAfterClass(): void
     {
         parent::tearDownAfterClass();
-        LanguageResetter::resetLanguages();
         ShopResetter::resetShops();
         ConfigurationResetter::resetConfiguration();
         FeatureFlagResetter::resetFeatureFlags();
