@@ -32,7 +32,7 @@ use PrestaShop\PrestaShop\Core\Domain\CmsPage\Command\BulkEnableCmsPageCommand;
 use PrestaShop\PrestaShop\Core\Domain\CmsPage\Exception\CmsPageException;
 use PrestaShop\PrestaShop\Core\Domain\CmsPage\Exception\CmsPageNotFoundException;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSDelete;
-use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -59,7 +59,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         // Deliberate deviation from ADR 0023 (one PATCH bulk-update-status with the value in the body): the core only
         // has BulkEnableCmsPageCommand and BulkDisableCmsPageCommand, one command per status, and the module cannot
         // pick a command from a body value. A core command taking the status would bring the ADR endpoint.
-        new CQRSUpdate(
+        new CQRSPartialUpdate(
             uriTemplate: '/cms-pages/bulk-enable',
             output: false,
             CQRSCommand: BulkEnableCmsPageCommand::class,
@@ -77,7 +77,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 ),
             ),
         ),
-        new CQRSUpdate(
+        new CQRSPartialUpdate(
             uriTemplate: '/cms-pages/bulk-disable',
             output: false,
             CQRSCommand: BulkDisableCmsPageCommand::class,

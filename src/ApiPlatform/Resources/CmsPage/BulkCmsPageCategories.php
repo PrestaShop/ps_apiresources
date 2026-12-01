@@ -31,7 +31,7 @@ use PrestaShop\PrestaShop\Core\Domain\CmsPageCategory\Command\BulkEnableCmsPageC
 use PrestaShop\PrestaShop\Core\Domain\CmsPageCategory\Exception\CmsPageCategoryException;
 use PrestaShop\PrestaShop\Core\Domain\CmsPageCategory\Exception\CmsPageCategoryNotFoundException;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSDelete;
-use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -58,7 +58,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         // has BulkEnableCmsPageCategoryCommand and BulkDisableCmsPageCategoryCommand, one command per status, and the
         // module cannot pick a command from a body value. A core command taking the status would bring the ADR
         // endpoint.
-        new CQRSUpdate(
+        new CQRSPartialUpdate(
             uriTemplate: '/cms-pages/categories/bulk-enable',
             output: false,
             CQRSCommand: BulkEnableCmsPageCategoryCommand::class,
@@ -71,7 +71,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                     . '404: the categories listed before it are already enabled, the following ones are not.',
             ),
         ),
-        new CQRSUpdate(
+        new CQRSPartialUpdate(
             uriTemplate: '/cms-pages/categories/bulk-disable',
             output: false,
             CQRSCommand: BulkDisableCmsPageCategoryCommand::class,
