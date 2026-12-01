@@ -421,6 +421,11 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
             ['propertyPath' => 'shopIds[0]', 'message' => 'This value should be of type integer.'],
         ], $validationErrorsResponse);
 
+        // An empty shop list is refused, the handler would ignore it
+        $this->assertValidationErrors([
+            ['propertyPath' => 'shopIds', 'message' => 'This value should not be blank.'],
+        ], $this->partialUpdateItem('/cms-pages/categories/' . $cmsPageCategoryId, ['shopIds' => []], ['cms_page_category_write'], Response::HTTP_UNPROCESSABLE_ENTITY));
+
         // Nothing was changed
         $this->assertSame(
             ['en-US' => 'Invalid update category', 'fr-FR' => 'Invalid update category'],

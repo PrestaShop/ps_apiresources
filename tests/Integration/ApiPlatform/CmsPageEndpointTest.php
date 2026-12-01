@@ -341,6 +341,11 @@ class CmsPageEndpointTest extends ApiTestCase
             ['propertyPath' => 'shopIds[0]', 'message' => 'This value should be of type integer.'],
         ], $validationErrorsResponse);
 
+        // An empty shop list is refused, the handler would ignore it
+        $this->assertValidationErrors([
+            ['propertyPath' => 'shopIds', 'message' => 'This value should not be blank.'],
+        ], $this->partialUpdateItem('/cms-pages/' . $cmsPageId, ['shopIds' => []], ['cms_page_write'], Response::HTTP_UNPROCESSABLE_ENTITY));
+
         // Nothing was changed
         $this->assertSame(
             ['en-US' => 'Invalid update page', 'fr-FR' => 'Invalid update page'],
