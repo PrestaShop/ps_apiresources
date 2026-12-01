@@ -122,6 +122,26 @@ class CmsPageCategoryMultiShopEndpointTest extends ApiTestCase
         ]));
     }
 
+    public function testPartialUpdateShopIds(): void
+    {
+        $contextOptions = ['extra' => ['parameters' => ['shopId' => self::$secondShopId]]];
+        $payload = array_replace($this->getPayload(), [
+            'linkRewrites' => [
+                'en-US' => 'updated-shops-category',
+                'fr-FR' => 'categorie-boutiques-modifiees',
+            ],
+            'shopIds' => [self::$secondShopId],
+        ]);
+        $cmsPageCategoryId = $this->createItem('/cms-pages/categories', $payload, ['cms_page_category_write'], Response::HTTP_CREATED, $contextOptions)['cmsPageCategoryId'];
+
+        $shopIds = [self::DEFAULT_SHOP_ID, self::$secondShopId];
+        $expectedCmsPageCategory = $this->expectedCmsPageCategory($cmsPageCategoryId, $payload, $shopIds);
+        $this->assertEquals($expectedCmsPageCategory, $this->partialUpdateItem('/cms-pages/categories/' . $cmsPageCategoryId, ['shopIds' => $shopIds], ['cms_page_category_write'], Response::HTTP_OK, $contextOptions));
+        $this->assertEquals($expectedCmsPageCategory, $this->getItem('/cms-pages/categories/' . $cmsPageCategoryId, ['cms_page_category_read'], Response::HTTP_OK, [
+            'extra' => ['parameters' => ['shopId' => self::DEFAULT_SHOP_ID]],
+        ]));
+    }
+
     /**
      * The payload the API returns for a category created with getPayload() and the creation defaults
      */
