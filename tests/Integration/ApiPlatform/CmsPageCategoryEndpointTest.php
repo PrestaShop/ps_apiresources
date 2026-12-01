@@ -110,6 +110,29 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         ];
     }
 
+    private function getPartialUpdateData(): array
+    {
+        return [
+            'names' => [
+                'en-US' => 'Updated category EN',
+                'fr-FR' => 'Updated category FR',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'updated-category-en',
+                'fr-FR' => 'updated-category-fr',
+            ],
+            'metaTitles' => [
+                'en-US' => 'Updated meta title EN',
+                'fr-FR' => 'Updated meta title FR',
+            ],
+            'metaDescriptions' => [
+                'en-US' => 'Updated meta description EN',
+                'fr-FR' => 'Updated meta description FR',
+            ],
+            'displayed' => false,
+        ];
+    }
+
     /**
      * The payload the API returns for a category created with getCreateData()
      */
@@ -144,13 +167,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
      */
     public function testPartialUpdateCmsPageCategory(int $cmsPageCategoryId): int
     {
-        $patchData = [
-            'names' => [
-                'en-US' => 'Updated category EN',
-                'fr-FR' => 'Updated category FR',
-            ],
-            'displayed' => false,
-        ];
+        $patchData = $this->getPartialUpdateData();
 
         // The fields and languages not sent are untouched
         $updatedCmsPageCategory = $this->partialUpdateItem('/cms-pages/categories/' . $cmsPageCategoryId, $patchData, ['cms_page_category_write']);
@@ -170,13 +187,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
     {
         // Status is currently false (set by the partial update), toggling it should enable it back.
         // The toggle replays the query of the GET, so it answers with the entity it flipped.
-        $expectedCmsPageCategory = $this->expectedCmsPageCategory($cmsPageCategoryId, [
-            'names' => [
-                'en-US' => 'Updated category EN',
-                'fr-FR' => 'Updated category FR',
-            ],
-            'displayed' => true,
-        ]);
+        $expectedCmsPageCategory = $this->expectedCmsPageCategory($cmsPageCategoryId, ['displayed' => true] + $this->getPartialUpdateData());
         $toggled = $this->updateItem('/cms-pages/categories/' . $cmsPageCategoryId . '/toggle-status', [], ['cms_page_category_write']);
         $this->assertEquals($expectedCmsPageCategory, $toggled);
 
