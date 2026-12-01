@@ -43,6 +43,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Serializer\Exception\UnexpectedValueException;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
@@ -245,10 +246,15 @@ class CmsPageCategory
     ];
 
     // Up to PrestaShop 9.2.1 the query result may expose the status as a string ("1"/"0"): the core casts it from
-    // 9.2.2 (QueryResultSerializerTrait), remove this setter once 9.2.2 is the minimum version.
+    // 9.2.2 (QueryResultSerializerTrait), remove this setter once 9.2.2 is the minimum version. It widens the
+    // accepted request type too, so anything but a boolean, 0/1 or "0"/"1" is refused rather than cast.
     public function setDisplayed(string|int|bool $displayed): self
     {
-        $this->displayed = (bool) $displayed;
+        $this->displayed = match ($displayed) {
+            true, 1, '1' => true,
+            false, 0, '0' => false,
+            default => throw new UnexpectedValueException(sprintf('The "displayed" field expects a boolean, %s given.', json_encode($displayed))),
+        };
 
         return $this;
     }

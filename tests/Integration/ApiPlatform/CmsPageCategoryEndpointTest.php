@@ -371,6 +371,25 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         ], $validationErrorsResponse);
     }
 
+    public function testCmsPageCategoryWithNonBooleanDisplayed(): void
+    {
+        [$cmsPageCategoryId] = $this->createSeveral(['Non boolean category']);
+        $expectedCmsPageCategory = $this->expectedCmsPageCategory($cmsPageCategoryId, [
+            'names' => ['en-US' => 'Non boolean category', 'fr-FR' => 'Non boolean category'],
+            'linkRewrites' => ['en-US' => 'bulk-0-en', 'fr-FR' => 'bulk-0-fr'],
+        ]);
+
+        // The compatibility setter refuses what it would otherwise cast, like the flags of the CMS page
+        foreach (['yes', 'false', 2] as $value) {
+            $data = $this->getCreateData();
+            $data['displayed'] = $value;
+            $this->createItem('/cms-pages/categories', $data, ['cms_page_category_write'], Response::HTTP_BAD_REQUEST);
+            $this->partialUpdateItem('/cms-pages/categories/' . $cmsPageCategoryId, ['displayed' => $value], ['cms_page_category_write'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $this->assertEquals($expectedCmsPageCategory, $this->getItem('/cms-pages/categories/' . $cmsPageCategoryId, ['cms_page_category_read']));
+    }
+
     public function testInvalidCmsPageCategoryParent(): void
     {
         $data = $this->getCreateData();
