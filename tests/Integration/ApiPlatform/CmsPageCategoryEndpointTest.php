@@ -76,8 +76,8 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
 
         yield 'toggle status endpoint' => ['PUT', '/cms-pages/categories/1/toggle-status'];
         yield 'delete endpoint' => ['DELETE', '/cms-pages/categories/1'];
-        yield 'bulk enable endpoint' => ['PUT', '/cms-pages/categories/bulk-enable'];
-        yield 'bulk disable endpoint' => ['PUT', '/cms-pages/categories/bulk-disable'];
+        yield 'bulk enable endpoint' => ['PATCH', '/cms-pages/categories/bulk-enable'];
+        yield 'bulk disable endpoint' => ['PATCH', '/cms-pages/categories/bulk-disable'];
         yield 'bulk delete endpoint' => ['DELETE', '/cms-pages/categories/bulk-delete'];
     }
 
@@ -243,7 +243,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         $bulkIds = $this->createSeveral(['Bulk status A', 'Bulk status B']);
 
         // Disable both
-        $this->updateItem('/cms-pages/categories/bulk-disable', [
+        $this->partialUpdateItem('/cms-pages/categories/bulk-disable', [
             'cmsPageCategoryIds' => $bulkIds,
         ], ['cms_page_category_write'], Response::HTTP_NO_CONTENT);
         foreach ($bulkIds as $id) {
@@ -251,7 +251,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         }
 
         // Enable both back
-        $this->updateItem('/cms-pages/categories/bulk-enable', [
+        $this->partialUpdateItem('/cms-pages/categories/bulk-enable', [
             'cmsPageCategoryIds' => $bulkIds,
         ], ['cms_page_category_write'], Response::HTTP_NO_CONTENT);
         foreach ($bulkIds as $id) {
@@ -295,7 +295,7 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
             ], ['cms_page_category_write'], Response::HTTP_UNPROCESSABLE_ENTITY));
 
             foreach (['bulk-enable', 'bulk-disable'] as $action) {
-                $this->assertValidationErrors($expectedErrors, $this->updateItem('/cms-pages/categories/' . $action, [
+                $this->assertValidationErrors($expectedErrors, $this->partialUpdateItem('/cms-pages/categories/' . $action, [
                     'cmsPageCategoryIds' => $ids,
                 ], ['cms_page_category_write'], Response::HTTP_UNPROCESSABLE_ENTITY));
             }
@@ -307,14 +307,14 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         // The handlers stop at the first unknown category: the categories listed before it are already changed
         [$firstId, $lastId] = $this->createSeveral(['Bulk unknown A', 'Bulk unknown B']);
 
-        $this->updateItem('/cms-pages/categories/bulk-disable', [
+        $this->partialUpdateItem('/cms-pages/categories/bulk-disable', [
             'cmsPageCategoryIds' => [$firstId, 999999, $lastId],
         ], ['cms_page_category_write'], Response::HTTP_NOT_FOUND);
         $this->assertFalse($this->getItem('/cms-pages/categories/' . $firstId, ['cms_page_category_read'])['displayed']);
         $this->assertTrue($this->getItem('/cms-pages/categories/' . $lastId, ['cms_page_category_read'])['displayed']);
 
         $this->updateItem('/cms-pages/categories/' . $lastId . '/toggle-status', [], ['cms_page_category_write']);
-        $this->updateItem('/cms-pages/categories/bulk-enable', [
+        $this->partialUpdateItem('/cms-pages/categories/bulk-enable', [
             'cmsPageCategoryIds' => [$firstId, 999999, $lastId],
         ], ['cms_page_category_write'], Response::HTTP_NOT_FOUND);
         $this->assertTrue($this->getItem('/cms-pages/categories/' . $firstId, ['cms_page_category_read'])['displayed']);

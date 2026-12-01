@@ -73,8 +73,8 @@ class CmsPageEndpointTest extends ApiTestCase
 
         yield 'toggle status endpoint' => ['PUT', '/cms-pages/1/toggle-status'];
         yield 'delete endpoint' => ['DELETE', '/cms-pages/1'];
-        yield 'bulk enable endpoint' => ['PUT', '/cms-pages/bulk-enable'];
-        yield 'bulk disable endpoint' => ['PUT', '/cms-pages/bulk-disable'];
+        yield 'bulk enable endpoint' => ['PATCH', '/cms-pages/bulk-enable'];
+        yield 'bulk disable endpoint' => ['PATCH', '/cms-pages/bulk-disable'];
         yield 'bulk delete endpoint' => ['DELETE', '/cms-pages/bulk-delete'];
     }
 
@@ -244,7 +244,7 @@ class CmsPageEndpointTest extends ApiTestCase
         $bulkIds = $this->createSeveral(['Bulk status A', 'Bulk status B']);
 
         // Disable both
-        $this->updateItem('/cms-pages/bulk-disable', [
+        $this->partialUpdateItem('/cms-pages/bulk-disable', [
             'cmsPageIds' => $bulkIds,
         ], ['cms_page_write'], Response::HTTP_NO_CONTENT);
         foreach ($bulkIds as $id) {
@@ -252,7 +252,7 @@ class CmsPageEndpointTest extends ApiTestCase
         }
 
         // Enable both back
-        $this->updateItem('/cms-pages/bulk-enable', [
+        $this->partialUpdateItem('/cms-pages/bulk-enable', [
             'cmsPageIds' => $bulkIds,
         ], ['cms_page_write'], Response::HTTP_NO_CONTENT);
         foreach ($bulkIds as $id) {
@@ -292,7 +292,7 @@ class CmsPageEndpointTest extends ApiTestCase
             ], ['cms_page_write'], Response::HTTP_UNPROCESSABLE_ENTITY));
 
             foreach (['bulk-enable', 'bulk-disable'] as $action) {
-                $this->assertValidationErrors($expectedErrors, $this->updateItem('/cms-pages/' . $action, [
+                $this->assertValidationErrors($expectedErrors, $this->partialUpdateItem('/cms-pages/' . $action, [
                     'cmsPageIds' => $ids,
                 ], ['cms_page_write'], Response::HTTP_UNPROCESSABLE_ENTITY));
             }
@@ -304,14 +304,14 @@ class CmsPageEndpointTest extends ApiTestCase
         // The handlers stop at the first unknown page: the pages listed before it are already changed
         [$firstId, $lastId] = $this->createSeveral(['Bulk unknown A', 'Bulk unknown B']);
 
-        $this->updateItem('/cms-pages/bulk-disable', [
+        $this->partialUpdateItem('/cms-pages/bulk-disable', [
             'cmsPageIds' => [$firstId, 999999, $lastId],
         ], ['cms_page_write'], Response::HTTP_NOT_FOUND);
         $this->assertFalse($this->getItem('/cms-pages/' . $firstId, ['cms_page_read'])['displayed']);
         $this->assertTrue($this->getItem('/cms-pages/' . $lastId, ['cms_page_read'])['displayed']);
 
         $this->updateItem('/cms-pages/' . $lastId . '/toggle-status', [], ['cms_page_write']);
-        $this->updateItem('/cms-pages/bulk-enable', [
+        $this->partialUpdateItem('/cms-pages/bulk-enable', [
             'cmsPageIds' => [$firstId, 999999, $lastId],
         ], ['cms_page_write'], Response::HTTP_NOT_FOUND);
         $this->assertTrue($this->getItem('/cms-pages/' . $firstId, ['cms_page_read'])['displayed']);
