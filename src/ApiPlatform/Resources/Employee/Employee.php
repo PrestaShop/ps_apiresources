@@ -154,7 +154,10 @@ class Employee
 
     public string $lastName;
 
+    // The core Email value object refuses an empty or too long address with an exception no status is mapped to
+    #[Assert\NotBlank(allowNull: true)]
     #[Assert\Email(mode: Assert\Email::VALIDATION_MODE_STRICT)]
+    #[Assert\Length(max: 255)]
     public string $email;
 
     #[ApiProperty(openapiContext: ['description' => 'Back office page (tab) id the employee lands on.', 'example' => 1])]

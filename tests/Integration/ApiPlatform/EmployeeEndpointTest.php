@@ -105,6 +105,9 @@ class EmployeeEndpointTest extends ApiTestCase
      * create operation, because AddEmployeeCommand builds the Password value object itself and
      * so requires the password policy bounds the CQRS normalizer has no way to supply. See the
      * class docblock of the Employee resource.
+     *
+     * @todo Create the fixtures through POST /employees once the core builds the Password value object
+     *       from the password policy it injects, and the resource declares the create operation.
      */
     private function createEmployee(string $email): int
     {
@@ -304,6 +307,50 @@ class EmployeeEndpointTest extends ApiTestCase
         $this->updateItem('/employees/999999/toggle-status', null, ['employee_write'], Response::HTTP_NOT_FOUND);
     }
 
+    public function testGetNonExistentEmployee(): void
+    {
+        $this->getItem('/employees/999999', ['employee_read'], Response::HTTP_NOT_FOUND);
+    }
+
+    public function testDeleteNonExistentEmployee(): void
+    {
+        $this->deleteItem('/employees/999999', ['employee_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    public function testInvalidEmail(): void
+    {
+        $employeeId = $this->createEmployee('invalid.email@example.com');
+
+        // The core Email value object answers an empty or too long address with an unmapped exception
+        foreach (['not-an-email', '', 'john@' . str_repeat('a', 250) . '.com'] as $email) {
+            $response = $this->partialUpdateItem('/employees/' . $employeeId, [
+                'email' => $email,
+            ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            $this->assertValidationErrors([
+                ['propertyPath' => 'email'],
+            ], $response);
+        }
+        $this->assertEquals('invalid.email@example.com', $this->getItem('/employees/' . $employeeId, ['employee_read'])['email']);
+    }
+
+    /**
+     * Employee 1 is the only SuperAdmin of the test shop
+     */
+    public function testOnlySuperAdminIsProtected(): void
+    {
+        $this->updateItem('/employees/1/toggle-status', null, ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->deleteItem('/employees/1', ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->partialUpdateItem('/employees/bulk-update-status', [
+            'employeeIds' => [1],
+            'enabled' => false,
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->bulkDeleteItems('/employees/bulk-delete', [
+            'employeeIds' => [1],
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertTrue($this->isEmployeeEnabled(1));
+    }
+
     public function testInvalidShopIds(): void
     {
         $employeeId = $this->createEmployee('invalid.shops@example.com');
@@ -411,6 +458,39 @@ class EmployeeEndpointTest extends ApiTestCase
             ['propertyPath' => 'employeeIds[0]'],
         ], $response);
         $this->getItem('/employees/' . $employeeId, ['employee_read']);
+    }
+
+    public function testBulkActionsRefuseEmptyIds(): void
+    {
+        $response = $this->partialUpdateItem('/employees/bulk-update-status', [
+            'employeeIds' => [],
+            'enabled' => false,
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'employeeIds'],
+        ], $response);
+
+        $response = $this->bulkDeleteItems('/employees/bulk-delete', [
+            'employeeIds' => [],
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'employeeIds'],
+        ], $response);
+    }
+
+    public function testBulkUpdateStatusStopsAtTheFirstUnknownId(): void
+    {
+        $firstEmployeeId = $this->createEmployee('bulkstatuspartial1.actions@example.com');
+        $lastEmployeeId = $this->createEmployee('bulkstatuspartial2.actions@example.com');
+
+        // Core behaviour: the ids before the unknown one are changed, the following ones are not
+        $this->partialUpdateItem('/employees/bulk-update-status', [
+            'employeeIds' => [$firstEmployeeId, 999999, $lastEmployeeId],
+            'enabled' => false,
+        ], ['employee_write'], Response::HTTP_NOT_FOUND);
+
+        $this->assertFalse($this->isEmployeeEnabled($firstEmployeeId));
+        $this->assertTrue($this->isEmployeeEnabled($lastEmployeeId));
     }
 
     public function testBulkDelete(): void
