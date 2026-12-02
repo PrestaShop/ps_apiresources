@@ -18,14 +18,14 @@
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
  */
 
+declare(strict_types=1);
+
 namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Employee;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
-use PrestaShop\PrestaShop\Core\Domain\Employee\Exception\EmployeeNotFoundException;
 use PrestaShop\PrestaShop\Core\Search\Filters\EmployeeFilters;
 use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
-use Symfony\Component\HttpFoundation\Response;
 
 #[ApiResource(
     operations: [
@@ -50,9 +50,6 @@ use Symfony\Component\HttpFoundation\Response;
     // lastConnectionDate is null until the employee signs in for the first time, and the key
     // would otherwise disappear from the row: the list keeps a stable shape instead.
     normalizationContext: ['skip_null_values' => false],
-    exceptionToStatus: [
-        EmployeeNotFoundException::class => Response::HTTP_NOT_FOUND,
-    ],
 )]
 class EmployeeList
 {

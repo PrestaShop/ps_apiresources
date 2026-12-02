@@ -90,7 +90,7 @@ class EmployeeEndpointTest extends ApiTestCase
         ];
 
         yield 'bulk update status endpoint' => [
-            'PUT',
+            'PATCH',
             '/employees/bulk-update-status',
         ];
 
@@ -161,7 +161,7 @@ class EmployeeEndpointTest extends ApiTestCase
             'languageId' => self::$langId,
             'enabled' => true,
             'profileId' => self::$profileId,
-            'shopAssociation' => [1],
+            'shopIds' => [1],
             'hasEnabledGravatar' => false,
             'avatarUrl' => null,
         ], $overrides);
@@ -206,7 +206,7 @@ class EmployeeEndpointTest extends ApiTestCase
             'defaultPageId' => self::accessibleTabId(),
             'languageId' => self::$langId,
             'profileId' => self::$profileId,
-            'shopAssociation' => [1],
+            'shopIds' => [1],
             'hasEnabledGravatar' => false,
             'enabled' => true,
         ];
@@ -285,20 +285,37 @@ class EmployeeEndpointTest extends ApiTestCase
     public function testToggleStatus(): void
     {
         $employeeId = $this->createEmployee('toggle.actions@example.com');
-        $this->assertTrue($this->isEmployeeEnabled($employeeId));
+        $expected = $this->getItem('/employees/' . $employeeId, ['employee_read']);
+        $this->assertTrue($expected['enabled']);
 
-        // Blind toggle: enabled -> disabled
-        $this->updateItem('/employees/' . $employeeId . '/toggle-status', [], ['employee_write'], Response::HTTP_NO_CONTENT);
-        $this->assertFalse($this->isEmployeeEnabled($employeeId));
+        // Blind toggle: enabled -> disabled, the updated employee is returned
+        $expected['enabled'] = false;
+        $this->assertEquals($expected, $this->updateItem('/employees/' . $employeeId . '/toggle-status', null, ['employee_write']));
+        $this->assertEquals($expected, $this->getItem('/employees/' . $employeeId, ['employee_read']));
 
         // Blind toggle again: disabled -> enabled
-        $this->updateItem('/employees/' . $employeeId . '/toggle-status', [], ['employee_write'], Response::HTTP_NO_CONTENT);
-        $this->assertTrue($this->isEmployeeEnabled($employeeId));
+        $expected['enabled'] = true;
+        $this->assertEquals($expected, $this->updateItem('/employees/' . $employeeId . '/toggle-status', null, ['employee_write']));
+        $this->assertEquals($expected, $this->getItem('/employees/' . $employeeId, ['employee_read']));
     }
 
     public function testToggleStatusNotFound(): void
     {
-        $this->updateItem('/employees/999999/toggle-status', [], ['employee_write'], Response::HTTP_NOT_FOUND);
+        $this->updateItem('/employees/999999/toggle-status', null, ['employee_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    public function testInvalidShopIds(): void
+    {
+        $employeeId = $this->createEmployee('invalid.shops@example.com');
+
+        $response = $this->partialUpdateItem('/employees/' . $employeeId, [
+            'shopIds' => ['1abc', 0],
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'shopIds[0]'],
+            ['propertyPath' => 'shopIds[1]'],
+        ], $response);
+        $this->assertEquals([1], $this->getItem('/employees/' . $employeeId, ['employee_read'])['shopIds']);
     }
 
     public function testBulkUpdateStatus(): void
@@ -308,7 +325,7 @@ class EmployeeEndpointTest extends ApiTestCase
             $this->createEmployee('bulk2.actions@example.com'),
         ];
 
-        $this->updateItem('/employees/bulk-update-status', [
+        $this->partialUpdateItem('/employees/bulk-update-status', [
             'employeeIds' => $employeeIds,
             'enabled' => false,
         ], ['employee_write'], Response::HTTP_NO_CONTENT);
@@ -317,7 +334,7 @@ class EmployeeEndpointTest extends ApiTestCase
             $this->assertFalse($this->isEmployeeEnabled($employeeId));
         }
 
-        $this->updateItem('/employees/bulk-update-status', [
+        $this->partialUpdateItem('/employees/bulk-update-status', [
             'employeeIds' => $employeeIds,
             'enabled' => true,
         ], ['employee_write'], Response::HTTP_NO_CONTENT);
@@ -331,7 +348,7 @@ class EmployeeEndpointTest extends ApiTestCase
     {
         $enabledEmployeeId = $this->createEmployee('filter.enabled@example.com');
         $disabledEmployeeId = $this->createEmployee('filter.disabled@example.com');
-        $this->updateItem('/employees/' . $disabledEmployeeId . '/toggle-status', [], ['employee_write'], Response::HTTP_NO_CONTENT);
+        $this->updateItem('/employees/' . $disabledEmployeeId . '/toggle-status', null, ['employee_write']);
 
         // The email filter is a LIKE: "filter." matches both fixtures, and only them
         $employees = $this->listItems('/employees', ['employee_read'], ['email' => 'filter.', 'enabled' => 0]);
@@ -370,7 +387,7 @@ class EmployeeEndpointTest extends ApiTestCase
         $employeeId = $this->createEmployee('bulkinvalid.actions@example.com');
 
         // The commands cast each id with (int): "<id>abc" must not act on the employee
-        $response = $this->updateItem('/employees/bulk-update-status', [
+        $response = $this->partialUpdateItem('/employees/bulk-update-status', [
             'employeeIds' => [$employeeId . 'abc', -1],
             'enabled' => false,
         ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -380,7 +397,7 @@ class EmployeeEndpointTest extends ApiTestCase
         ], $response);
         $this->assertTrue($this->isEmployeeEnabled($employeeId));
 
-        $response = $this->updateItem('/employees/bulk-update-status', [
+        $response = $this->partialUpdateItem('/employees/bulk-update-status', [
             'employeeIds' => [$employeeId],
         ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertValidationErrors([
@@ -428,6 +445,22 @@ class EmployeeEndpointTest extends ApiTestCase
         $this->assertEquals(['lastName' => 'Durand'] + $employee, $updatedEmployee);
 
         $this->partialUpdateItem('/employees/999999', ['lastName' => 'Durand'], ['employee_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * An API client is not a SuperAdmin: like the back office for such an employee, the core refuses
+     * to edit a SuperAdmin employee from 9.2.2 (PrestaShop/PrestaShop#43738)
+     */
+    public function testSuperAdminCannotBeEdited(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        $superAdmin = $this->getItem('/employees/1', ['employee_read']);
+        $this->assertEquals(1, $superAdmin['profileId']);
+
+        $this->partialUpdateItem('/employees/1', ['email' => 'attacker@example.com'], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->partialUpdateItem('/employees/1', ['enabled' => false], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertEquals($superAdmin, $this->getItem('/employees/1', ['employee_read']));
     }
 
     public function testBulkDeleteStopsAtTheFirstUnknownId(): void

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Copyright since 2007 PrestaShop SA and Contributors
  * PrestaShop is an International Registered Trademark & Property of PrestaShop SA
@@ -18,6 +19,8 @@
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
  */
 
+declare(strict_types=1);
+
 namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Employee;
 
 use ApiPlatform\Metadata\ApiProperty;
@@ -25,12 +28,14 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Command\DeleteEmployeeCommand;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Command\EditEmployeeCommand;
+use PrestaShop\PrestaShop\Core\Domain\Employee\Command\ToggleEmployeeStatusCommand;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Exception\EmployeeException;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Exception\EmployeeNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Query\GetEmployeeForEditing;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSDelete;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -62,7 +67,6 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSPartialUpdate(
             uriTemplate: '/employees/{employeeId}',
             requirements: ['employeeId' => '\d+'],
-            read: false,
             CQRSCommand: EditEmployeeCommand::class,
             CQRSQuery: GetEmployeeForEditing::class,
             scopes: [
@@ -72,11 +76,31 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommandMapping: self::COMMAND_MAPPING,
             openapi: new OpenApiOperation(
                 summary: 'Update an employee.',
-                description: 'Updates the fields sent and returns the updated employee. Before PrestaShop 9.2.2 '
+                description: 'Updates the fields sent and returns the updated employee. A SuperAdmin employee '
+                    . 'cannot be edited through the API (422), as in the back office for an employee who is not a '
+                    . 'SuperAdmin; this check requires PrestaShop 9.2.2 '
+                    . '(PrestaShop/PrestaShop#43738). Before PrestaShop 9.2.2 '
                     . '(PrestaShop/PrestaShop#43276), the core overwrites every field with the value of the request: '
                     . 'send the whole representation (firstName, lastName, email, defaultPageId, languageId, profileId, '
-                    . 'shopAssociation, hasEnabledGravatar, enabled), a request without the email answers 500, and an '
+                    . 'shopIds, hasEnabledGravatar, enabled), a request without the email answers 500, and an '
                     . 'unknown employeeId answers 500 or 422 instead of 404.',
+            ),
+        ),
+        new CQRSUpdate(
+            uriTemplate: '/employees/{employeeId}/toggle-status',
+            requirements: ['employeeId' => '\d+'],
+            allowEmptyBody: true,
+            CQRSCommand: ToggleEmployeeStatusCommand::class,
+            CQRSQuery: GetEmployeeForEditing::class,
+            scopes: [
+                'employee_write',
+            ],
+            CQRSQueryMapping: self::QUERY_MAPPING,
+            openapi: new OpenApiOperation(
+                summary: 'Toggle the status of an employee.',
+                description: 'Flips the enabled status without a body and returns the updated employee. To set a '
+                    . 'given status, send enabled to PATCH /employees/{employeeId}. The only SuperAdmin of the shop '
+                    . 'cannot be disabled (422). ' . self::CONTEXT_EMPLOYEE_NOTE,
             ),
         ),
         new CQRSDelete(
@@ -88,9 +112,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             openapi: new OpenApiOperation(
                 summary: 'Delete an employee.',
-                description: 'Deletes the employee. The only SuperAdmin of the shop cannot be deleted (422). Before PrestaShop 9.2.2 '
-                    . '(PrestaShop/PrestaShop#43276), the core reads the employee of the back office context, which an '
-                    . 'API client does not have: this operation answers 500 there.',
+                description: 'Deletes the employee. The only SuperAdmin of the shop cannot be deleted (422). '
+                    . self::CONTEXT_EMPLOYEE_NOTE,
             ),
         ),
     ],
@@ -103,9 +126,17 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 class Employee
 {
+    /**
+     * Shared by the operations whose handler reads the employee of the back office context.
+     */
+    public const CONTEXT_EMPLOYEE_NOTE = 'Before PrestaShop 9.2.2 (PrestaShop/PrestaShop#43276), the core reads the '
+        . 'employee of the back office context, which an API client does not have: the operation runs, but a shop '
+        . 'in debug mode turns the resulting PHP warning into a 500.';
+
     public const COMMAND_MAPPING = [
         '[employee_id]' => '[employeeId]',
         '[enabled]' => '[active]',
+        '[shopIds]' => '[shopAssociation]',
     ];
 
     public const QUERY_MAPPING = [
@@ -113,6 +144,7 @@ class Employee
         '[active]' => '[enabled]',
         // EditableEmployee::hasEnabledGravatar() is read as "enabledGravatar"
         '[enabledGravatar]' => '[hasEnabledGravatar]',
+        '[shopAssociation]' => '[shopIds]',
     ];
 
     #[ApiProperty(identifier: true)]
@@ -139,8 +171,13 @@ class Employee
     /**
      * @var int[]
      */
-    #[ApiProperty(openapiContext: ['description' => 'Ids of the shops the employee can access.', 'example' => [1]])]
-    public array $shopAssociation;
+    #[ApiProperty(openapiContext: [
+        'description' => 'Ids of the shops the employee can access. A SuperAdmin accesses every shop, whatever is '
+            . 'sent. The existence of the shops is not checked.',
+        'example' => [1],
+    ])]
+    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    public array $shopIds;
 
     public bool $hasEnabledGravatar;
 
