@@ -76,9 +76,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommandMapping: self::COMMAND_MAPPING,
             openapi: new OpenApiOperation(
                 summary: 'Update an employee.',
-                description: 'Updates the fields sent and returns the updated employee. A SuperAdmin employee '
-                    . 'cannot be edited through the API (422), as in the back office for an employee who is not a '
-                    . 'SuperAdmin; this check requires PrestaShop 9.2.2 '
+                description: 'Updates the fields sent and returns the updated employee. The only SuperAdmin of the '
+                    . 'shop cannot be disabled or given another profile (422) from PrestaShop 9.2.2 '
                     . '(PrestaShop/PrestaShop#43738). Before PrestaShop 9.2.2 '
                     . '(PrestaShop/PrestaShop#43276), the core overwrites every field with the value of the request: '
                     . 'send the whole representation (firstName, lastName, email, defaultPageId, languageId, profileId, '

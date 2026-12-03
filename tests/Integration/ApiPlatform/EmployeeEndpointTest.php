@@ -528,18 +528,22 @@ class EmployeeEndpointTest extends ApiTestCase
     }
 
     /**
-     * An API client is not a SuperAdmin: like the back office for such an employee, the core refuses
-     * to edit a SuperAdmin employee from 9.2.2 (PrestaShop/PrestaShop#43738)
+     * PrestaShop/PrestaShop#43738 (9.2.2): like the status toggle, the PATCH keeps the only SuperAdmin of the
+     * shop (employee 1) an enabled SuperAdmin
      */
-    public function testSuperAdminCannotBeEdited(): void
+    public function testOnlySuperAdminKeepsItsStatusAndProfile(): void
     {
         $this->markTestSkippedByMinVersion('9.2.2');
 
         $superAdmin = $this->getItem('/employees/1', ['employee_read']);
         $this->assertEquals(1, $superAdmin['profileId']);
 
-        $this->partialUpdateItem('/employees/1', ['email' => 'attacker@example.com'], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->partialUpdateItem('/employees/1', ['enabled' => false], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        // The default page is sent too, so that the profile check is the one that answers
+        $this->partialUpdateItem('/employees/1', [
+            'profileId' => self::$profileId,
+            'defaultPageId' => self::accessibleTabId(),
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertEquals($superAdmin, $this->getItem('/employees/1', ['employee_read']));
     }
 
