@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 use PrestaShop\PrestaShop\Core\FeatureFlag\FeatureFlagManager;
 use PrestaShop\PrestaShop\Core\FeatureFlag\FeatureFlagSettings;
 use PrestaShop\PrestaShop\Core\Multistore\MultistoreConfig;
@@ -83,6 +84,30 @@ class CustomerGroupMultiShopEndpointTest extends ApiTestCase
     public static function getProtectedEndpoints(): iterable
     {
         yield 'create endpoint' => ['POST', '/customers/groups'];
+        yield 'delete endpoint' => ['DELETE', '/customers/groups/1'];
+    }
+
+    public function testDeleteDefaultGroupOfAnotherShop(): void
+    {
+        $defaultShopContext = ['extra' => ['parameters' => ['shopId' => self::DEFAULT_SHOP_ID]]];
+        $customerGroupId = $this->createItem('/customers/groups', $this->getPayload() + [
+            'shopIds' => [self::DEFAULT_SHOP_ID, self::$secondShopId],
+        ], ['customer_group_write'], Response::HTTP_CREATED, $defaultShopContext)['customerGroupId'];
+        // No endpoint sets the default groups of a shop
+        self::updateConfiguration('PS_CUSTOMER_GROUP', $customerGroupId, ShopConstraint::shop(self::$secondShopId));
+
+        if (self::isVersionUnder('9.3.0')) {
+            // Before PrestaShop 9.3.0, only the default groups of the context shop are checked: the group is deleted
+            // and the second shop is left with a default group that no longer exists
+            $this->deleteItem('/customers/groups/' . $customerGroupId, ['customer_group_write'], Response::HTTP_NO_CONTENT, $defaultShopContext);
+            $this->getItem('/customers/groups/' . $customerGroupId, ['customer_group_read'], Response::HTTP_NOT_FOUND, $defaultShopContext);
+
+            return;
+        }
+
+        $this->deleteItem('/customers/groups/' . $customerGroupId, ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY, $defaultShopContext);
+        $customerGroup = $this->getItem('/customers/groups/' . $customerGroupId, ['customer_group_read'], Response::HTTP_OK, $defaultShopContext);
+        $this->assertEquals($customerGroupId, $customerGroup['customerGroupId']);
     }
 
     public function testShopIdsDefaultToTheContextShops(): void

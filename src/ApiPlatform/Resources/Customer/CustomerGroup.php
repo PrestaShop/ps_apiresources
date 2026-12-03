@@ -29,6 +29,7 @@ use PrestaShop\Decimal\DecimalNumber;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Command\AddCustomerGroupCommand;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Command\DeleteCustomerGroupCommand;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Command\EditCustomerGroupCommand;
+use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Exception\CannotDeleteGroupException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Exception\GroupConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Exception\GroupNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Query\GetCustomerGroupForEditing;
@@ -100,6 +101,8 @@ use Symfony\Component\Validator\Constraints as Assert;
     exceptionToStatus: [
         GroupConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         GroupNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // A group used as the visitors, guests or customers default group of a shop cannot be deleted
+        CannotDeleteGroupException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         // The first matching class wins: ShopNotFoundException extends ShopException (invalid shop id)
         ShopNotFoundException::class => Response::HTTP_NOT_FOUND,
         ShopException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
