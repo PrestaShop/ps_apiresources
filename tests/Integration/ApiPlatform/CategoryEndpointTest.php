@@ -99,6 +99,16 @@ class CategoryEndpointTest extends ApiTestCase
             'DELETE',
             '/categories/bulk-delete/associate_and_disable',
         ];
+
+        yield 'create root endpoint' => [
+            'POST',
+            '/categories/roots',
+        ];
+
+        yield 'patch root endpoint' => [
+            'PATCH',
+            '/categories/roots/2',
+        ];
     }
 
     public function testAddCategory(): int
@@ -281,6 +291,284 @@ class CategoryEndpointTest extends ApiTestCase
         foreach ($bulkCategories as $categoryId) {
             $this->getItem('/categories/' . $categoryId, ['category_read'], Response::HTTP_NOT_FOUND);
         }
+    }
+
+    public function testAddRootCategory(): int
+    {
+        $postData = [
+            'names' => [
+                'en-US' => 'Root Category EN',
+                'fr-FR' => 'Catégorie racine FR',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'root-category-en',
+                'fr-FR' => 'categorie-racine-fr',
+            ],
+            'enabled' => true,
+            'shopIds' => [1],
+        ];
+
+        $rootCategory = $this->createItem('/categories/roots', $postData, ['category_write']);
+        $this->assertIsInt($rootCategory['categoryId']);
+        $categoryId = $rootCategory['categoryId'];
+
+        $expected = $this->expectedRootCategory($categoryId, [
+            'names' => $postData['names'],
+            'linkRewrites' => $postData['linkRewrites'],
+        ]);
+        $this->assertEquals($expected, $rootCategory);
+        $this->assertEquals($expected, $this->getItem('/categories/' . $categoryId, ['category_read']));
+
+        return $categoryId;
+    }
+
+    public function testAddRootCategoryWithoutShopIds(): void
+    {
+        $postData = [
+            'names' => [
+                'en-US' => 'Root Category without shops EN',
+                'fr-FR' => 'Catégorie racine sans boutiques FR',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'root-category-without-shops-en',
+                'fr-FR' => 'categorie-racine-sans-boutiques-fr',
+            ],
+            'enabled' => true,
+        ];
+
+        $rootCategory = $this->createItem('/categories/roots', $postData, ['category_write']);
+        $this->assertIsInt($rootCategory['categoryId']);
+        $categoryId = $rootCategory['categoryId'];
+
+        // Associated with the shops of the context
+        $expected = $this->expectedRootCategory($categoryId, [
+            'names' => $postData['names'],
+            'linkRewrites' => $postData['linkRewrites'],
+        ]);
+        $this->assertEquals($expected, $rootCategory);
+        $this->assertEquals($expected, $this->getItem('/categories/' . $categoryId, ['category_read']));
+    }
+
+    /**
+     * @depends testAddRootCategory
+     */
+    public function testEditRootCategory(int $categoryId): int
+    {
+        $patchData = [
+            'names' => [
+                'en-US' => 'Root Category EN edited',
+                'fr-FR' => 'Catégorie racine FR modifiée',
+            ],
+        ];
+
+        $updated = $this->partialUpdateItem('/categories/roots/' . $categoryId, $patchData, ['category_write']);
+
+        // The fields not sent are left untouched
+        $expected = $this->expectedRootCategory($categoryId, [
+            'names' => $patchData['names'],
+            'linkRewrites' => [
+                'en-US' => 'root-category-en',
+                'fr-FR' => 'categorie-racine-fr',
+            ],
+        ]);
+        $this->assertEquals($expected, $updated);
+        $this->assertEquals($expected, $this->getItem('/categories/' . $categoryId, ['category_read']));
+
+        return $categoryId;
+    }
+
+    /**
+     * @depends testEditRootCategory
+     */
+    public function testEditRootCategoryReplacesTheLanguagesNotSent(int $categoryId): void
+    {
+        $this->partialUpdateItem('/categories/roots/' . $categoryId, [
+            'metaTitles' => [
+                'en-US' => 'Root meta title EN',
+                'fr-FR' => 'Méta titre racine FR',
+            ],
+        ], ['category_write']);
+
+        $updated = $this->partialUpdateItem('/categories/roots/' . $categoryId, [
+            'names' => [
+                'en-US' => 'Root Category EN only',
+            ],
+            'metaTitles' => [
+                'en-US' => 'Root meta title EN only',
+            ],
+        ], ['category_write']);
+
+        // A localized field sent replaces all its languages: the required names take the default language value, the
+        // optional meta titles are emptied
+        $expected = $this->expectedRootCategory($categoryId, [
+            'names' => [
+                'en-US' => 'Root Category EN only',
+                'fr-FR' => 'Root Category EN only',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'root-category-en',
+                'fr-FR' => 'categorie-racine-fr',
+            ],
+            'metaTitles' => [
+                'en-US' => 'Root meta title EN only',
+                'fr-FR' => '',
+            ],
+        ]);
+        $this->assertEquals($expected, $updated);
+        $this->assertEquals($expected, $this->getItem('/categories/' . $categoryId, ['category_read']));
+    }
+
+    public function testEditRootCategoryOnRegularCategory(): void
+    {
+        $category = $this->createItem('/categories', [
+            'names' => [
+                'en-US' => 'Regular category EN',
+                'fr-FR' => 'Catégorie normale FR',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'regular-category-en',
+                'fr-FR' => 'categorie-normale-fr',
+            ],
+            'isActive' => true,
+            'parentCategoryId' => 2,
+            'shopIds' => [1],
+        ], ['category_write']);
+        $this->assertIsInt($category['categoryId']);
+        $categoryId = $category['categoryId'];
+
+        $patchData = [
+            'names' => [
+                'en-US' => 'Regular category EN edited',
+                'fr-FR' => 'Catégorie normale FR modifiée',
+            ],
+        ];
+        $updated = $this->partialUpdateItem('/categories/roots/' . $categoryId, $patchData, ['category_write']);
+
+        // Edited where it stands, not moved under the absolute root
+        $expected = $this->expectedRootCategory($categoryId, [
+            'names' => $patchData['names'],
+            'linkRewrites' => [
+                'en-US' => 'regular-category-en',
+                'fr-FR' => 'categorie-normale-fr',
+            ],
+            'parentCategoryId' => 2,
+        ]);
+        $this->assertEquals($expected, $updated);
+        $this->assertEquals($expected, $this->getItem('/categories/' . $categoryId, ['category_read']));
+    }
+
+    public function testEditAbsoluteRootCategoryIsRefused(): void
+    {
+        $this->partialUpdateItem(
+            '/categories/roots/' . (int) \Configuration::get('PS_ROOT_CATEGORY'),
+            ['names' => ['en-US' => 'Does not matter']],
+            ['category_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+    }
+
+    public function testEditRootCategoryWithIdZero(): void
+    {
+        $this->partialUpdateItem(
+            '/categories/roots/0',
+            ['names' => ['en-US' => 'Does not matter']],
+            ['category_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+    }
+
+    public function testEditUnknownRootCategoryReturnsNotFound(): void
+    {
+        $unknownCategoryId = 1 + (int) \Db::getInstance()->getValue(
+            'SELECT MAX(`id_category`) FROM `' . _DB_PREFIX_ . 'category`'
+        );
+
+        $this->partialUpdateItem(
+            '/categories/roots/' . $unknownCategoryId,
+            ['names' => ['en-US' => 'Does not matter']],
+            ['category_write'],
+            Response::HTTP_NOT_FOUND
+        );
+    }
+
+    public function testInvalidAddRootCategory(): void
+    {
+        $invalidData = [
+            'names' => [
+                'en-US' => 'Root Category EN',
+                // < character is forbidden
+                'fr-FR' => 'Catégorie racine fr<',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'root-category-en',
+                'fr-FR' => 'categorie-racine-fr',
+            ],
+            'enabled' => true,
+            'shopIds' => [1],
+        ];
+
+        // Creating with invalid data returns constraint messages and an http code 422
+        $validationErrors = $this->createItem('/categories/roots', $invalidData, ['category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertIsArray($validationErrors);
+        $this->assertValidationErrors([
+            [
+                'propertyPath' => 'names[fr-FR]',
+                'message' => '"Catégorie racine fr<" is invalid',
+            ],
+        ], $validationErrors);
+    }
+
+    /**
+     * @depends testAddRootCategory
+     */
+    public function testInvalidPatchRootCategory(int $categoryId): void
+    {
+        // Patching with an invalid (forbidden character) localized name returns a 422
+        $validationErrors = $this->partialUpdateItem(
+            '/categories/roots/' . $categoryId,
+            ['names' => ['en-US' => 'Root name<', 'fr-FR' => 'Nom racine<']],
+            ['category_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+        $this->assertIsArray($validationErrors);
+        $this->assertValidationErrors([
+            [
+                'propertyPath' => 'names[en-US]',
+                'message' => '"Root name<" is invalid',
+            ],
+            [
+                'propertyPath' => 'names[fr-FR]',
+                'message' => '"Nom racine<" is invalid',
+            ],
+        ], $validationErrors);
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
+    private function expectedRootCategory(int $categoryId, array $overrides = []): array
+    {
+        $emptyLocalizedValue = [
+            'en-US' => '',
+            'fr-FR' => '',
+        ];
+
+        return array_replace([
+            'categoryId' => $categoryId,
+            'enabled' => true,
+            'names' => $emptyLocalizedValue,
+            'descriptions' => $emptyLocalizedValue,
+            'additionalDescriptions' => $emptyLocalizedValue,
+            'linkRewrites' => $emptyLocalizedValue,
+            'metaTitles' => $emptyLocalizedValue,
+            'metaDescriptions' => $emptyLocalizedValue,
+            'parentCategoryId' => (int) \Configuration::get('PS_ROOT_CATEGORY'),
+            'redirectType' => '301',
+            'redirectTarget' => null,
+            'shopIds' => [1],
+        ], $overrides);
     }
 
     /**
