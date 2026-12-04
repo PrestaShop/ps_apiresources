@@ -159,15 +159,19 @@ class Employee
     #[Assert\Length(max: 255)]
     public string $email;
 
+    // The BO form only offers existing pages, languages and profiles; the core saves any integer
     #[ApiProperty(openapiContext: ['description' => 'Back office page (tab) id the employee lands on.', 'example' => 1])]
+    #[Assert\Positive]
     public int $defaultPageId;
 
     #[ApiProperty(openapiContext: ['example' => 1])]
+    #[Assert\Positive]
     public int $languageId;
 
     public bool $enabled;
 
     #[ApiProperty(openapiContext: ['example' => 1])]
+    #[Assert\Positive]
     public int $profileId;
 
     /**

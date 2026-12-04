@@ -351,6 +351,24 @@ class EmployeeEndpointTest extends ApiTestCase
         $this->assertTrue($this->isEmployeeEnabled(1));
     }
 
+    public function testInvalidIds(): void
+    {
+        $employeeId = $this->createEmployee('invalid.ids@example.com');
+        $employee = $this->getItem('/employees/' . $employeeId, ['employee_read']);
+
+        foreach (['defaultPageId', 'languageId', 'profileId'] as $field) {
+            foreach ([0, -1] as $value) {
+                $response = $this->partialUpdateItem('/employees/' . $employeeId, [
+                    $field => $value,
+                ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+                $this->assertValidationErrors([
+                    ['propertyPath' => $field],
+                ], $response);
+            }
+        }
+        $this->assertEquals($employee, $this->getItem('/employees/' . $employeeId, ['employee_read']));
+    }
+
     public function testInvalidShopIds(): void
     {
         $employeeId = $this->createEmployee('invalid.shops@example.com');
