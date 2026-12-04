@@ -94,8 +94,13 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Create a root category.',
                 description: 'Creates a category directly under the absolute root category (the one holding the shop '
                     . 'root categories): no parent is taken from the payload, parentCategoryId is the absolute root '
-                    . 'in the response.',
+                    . 'in the response. Without shopIds, the category is associated with the shops of the request context.',
             ),
+            extraProperties: [
+                // The shops of the context are used only when the payload has no shopIds (PrestaShop 9.2.0 and later,
+                // the legacy add() associates the context shops on older versions)
+                'defaultValues' => ['shopIds' => '[_context][shopIds]'],
+            ],
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/categories/roots/{categoryId}',
@@ -112,7 +117,9 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Update a root category.',
                 description: 'Updates the fields sent. The absolute root category itself cannot be edited and answers 422. '
                     . 'Any other category is accepted and edited where it stands: it is not moved under the absolute '
-                    . 'root, and the core does not check that it is a root category.',
+                    . 'root, and the core does not check that it is a root category. A localized field sent replaces '
+                    . 'all its languages: a language left out takes the default language value in names and '
+                    . 'linkRewrites and is emptied in the other fields, so send every language of a field.',
             ),
         ),
         new CQRSPartialUpdate(
