@@ -33,6 +33,10 @@ use PrestaShop\PrestaShop\Core\Domain\Category\Command\DeleteCategoryThumbnailIm
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\EditCategoryCommand;
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\EditRootCategoryCommand;
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\SetCategoryIsEnabledCommand;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotAddCategoryException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotDeleteImageException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotEditCategoryException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotUpdateCategoryStatusException;
 use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CategoryException;
 use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CategoryNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Category\Query\GetCategoryForEditing;
@@ -106,7 +110,9 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommandMapping: self::EDIT_ROOT_COMMAND_MAPPING,
             openapi: new OpenApiOperation(
                 summary: 'Update a root category.',
-                description: 'Updates the fields sent. The absolute root category itself cannot be edited and answers 422.',
+                description: 'Updates the fields sent. The absolute root category itself cannot be edited and answers 422. '
+                    . 'Any other category is accepted and edited where it stands: it is not moved under the absolute '
+                    . 'root, and the core does not check that it is a root category.',
             ),
         ),
         new CQRSPartialUpdate(
@@ -138,6 +144,11 @@ use Symfony\Component\Validator\Constraints as Assert;
     ],
     exceptionToStatus: [
         CategoryNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // The legacy add(), update() or image deletion failed: a shop-side failure, not the payload
+        CannotAddCategoryException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
+        CannotEditCategoryException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
+        CannotUpdateCategoryStatusException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
+        CannotDeleteImageException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
         // Base exception thrown directly by the handlers and by CategoryId (id 0); covers its constraint subclass
         CategoryException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
