@@ -27,11 +27,11 @@ reviews:
   assess_linked_issues: false
   related_issues: false
   related_prs: false
-  # Its only label: "Need human review", put on the PR once a review is done
+  # Its only label: "AI reviewed", put on the PR once a review is done
   suggested_labels: true
   auto_apply_labels: true
   labeling_instructions:
-    - label: "Need human review"
+    - label: "AI reviewed"
       instructions: >-
         Apply to every pull request you reviewed, whatever its findings.
   suggested_reviewers: false
