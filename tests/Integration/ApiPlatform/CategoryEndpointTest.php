@@ -566,7 +566,6 @@ class CategoryEndpointTest extends ApiTestCase
             'metaDescriptions' => $emptyLocalizedValue,
             'parentCategoryId' => (int) \Configuration::get('PS_ROOT_CATEGORY'),
             'redirectType' => '301',
-            'redirectTarget' => null,
             'shopIds' => [1],
         ], $overrides);
     }
