@@ -278,10 +278,13 @@ class OrderStateEndpointTest extends ApiTestCase
         $this->assertEquals($expected, $orderState);
         $this->assertEquals($expected, $this->getItem('/order-states/' . $orderStateId, ['order_state_read']));
 
-        // The templates are only stored when sendEmail is sent in the same request
-        $this->partialUpdateItem('/order-states/' . $orderStateId, [
-            'templates' => ['en-US' => 'shipped', 'fr-FR' => 'shipped'],
-        ], ['order_state_write']);
+        $templatesPatch = ['templates' => ['en-US' => 'shipped', 'fr-FR' => 'shipped']];
+        $this->partialUpdateItem('/order-states/' . $orderStateId, $templatesPatch, ['order_state_write']);
+        if (self::isVersionAtLeast('9.2.2')) {
+            // Stored whatever the send e-mail flag since PrestaShop/PrestaShop#43715
+            $expected = $this->getExpectedOrderState($orderStateId, array_merge($createData, $templatesPatch));
+        }
+        // Older cores only store the templates when sendEmail is sent in the same request
         $this->assertEquals($expected, $this->getItem('/order-states/' . $orderStateId, ['order_state_read']));
 
         $patchData = [
