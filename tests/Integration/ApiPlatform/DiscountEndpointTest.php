@@ -656,13 +656,9 @@ class DiscountEndpointTest extends ApiTestCase
      */
     public function testBulkDeleteWithMissingParameter(): void
     {
-        $bearerToken = $this->getBearerToken(['discount_write']);
-        static::createClient()->request('DELETE', '/discounts/bulk-delete', [
-            'auth_bearer' => $bearerToken,
+        $this->requestApi('DELETE', '/discounts/bulk-delete', null, ['discount_write'], Response::HTTP_UNPROCESSABLE_ENTITY, [
             'json' => [],
         ]);
-
-        self::assertResponseStatusCodeSame(422);
     }
 
     /**
@@ -704,5 +700,56 @@ class DiscountEndpointTest extends ApiTestCase
         $this->assertNotEquals($originalDiscount['discountId'], $newDiscount['discountId']);
         // New code has been created
         $this->assertNotEquals($originalDiscount['code'], $newDiscount['code']);
+    }
+
+    /**
+     * @depends testCreateDiscountForUpdateTests
+     */
+    public function testInvalidCurrency(array $discount): void
+    {
+        $this->partialUpdateItem('/discounts/' . $discount['discountId'], [
+            'minimumAmount' => [
+                'amount' => 50,
+                'currencyId' => 0,
+            ],
+        ], ['discount_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->partialUpdateItem('/discounts/' . $discount['discountId'], [
+            'reductionAmount' => [
+                'amount' => 5,
+                'currencyId' => 0,
+                'taxIncluded' => true,
+            ],
+        ], ['discount_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    /**
+     * @depends testCreateDiscountForUpdateTests
+     */
+    public function testMissingAmountParameter(array $discount): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        // A null amount is a type error of the sub object
+        $this->partialUpdateItem('/discounts/' . $discount['discountId'], [
+            'minimumAmount' => [
+                'amount' => null,
+                'currencyId' => 1,
+            ],
+        ], ['discount_write'], Response::HTTP_BAD_REQUEST);
+
+        // A missing amount is a violation of the parameters of the setter it feeds
+        $response = $this->partialUpdateItem('/discounts/' . $discount['discountId'], [
+            'reductionAmount' => [
+                'currencyId' => 1,
+                'taxIncluded' => true,
+            ],
+        ], ['discount_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            [
+                'propertyPath' => 'reductionAmount.amount',
+                'message' => 'This value should not be null.',
+            ],
+        ], $response);
     }
 }

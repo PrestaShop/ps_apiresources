@@ -40,6 +40,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             allowEmptyBody: false,
             openapiContext: [
+                'summary' => 'Delete several customers.',
+                'description' => 'Deletes the listed customers with the given delete method, the response has no content.',
                 'requestBody' => [
                     'required' => true,
                     'content' => [
@@ -82,7 +84,7 @@ class BulkDeleteCustomers
     /**
      * @var int[]
      */
-    #[ApiProperty(openapiContext: ['type' => 'array', 'items' => ['type' => 'integer'], 'example' => [1, 2, 3]])]
+    #[ApiProperty(openapiContext: ['example' => [1, 2, 3]])]
     #[Assert\NotBlank()]
     public array $customerIds;
 

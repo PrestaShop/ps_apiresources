@@ -18,12 +18,17 @@
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
  */
 
+declare(strict_types=1);
+
 namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Discount;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\Decimal\DecimalNumber;
+use PrestaShop\Module\APIResources\ApiPlatform\Resources\Discount\Dto\DiscountMinimumAmount;
+use PrestaShop\Module\APIResources\ApiPlatform\Resources\Discount\Dto\DiscountReductionAmount;
+use PrestaShop\PrestaShop\Core\Domain\Currency\Exception\CurrencyConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Discount\Command\AddDiscountCommand;
 use PrestaShop\PrestaShop\Core\Domain\Discount\Command\DeleteDiscountCommand;
 use PrestaShop\PrestaShop\Core\Domain\Discount\Command\DuplicateDiscountCommand;
@@ -96,6 +101,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     exceptionToStatus: [
         DiscountNotFoundException::class => Response::HTTP_NOT_FOUND,
         DiscountConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
+        CurrencyConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class Discount
@@ -115,25 +121,10 @@ class Discount
     public ?DecimalNumber $reductionPercent;
     #[ApiProperty(
         openapiContext: [
-            'type' => 'object',
-            'description' => 'Fixed reduction amount',
-            'properties' => [
-                'amount' => [
-                    'type' => 'number',
-                    'description' => 'Fixed reduction amount value',
-                ],
-                'currencyId' => [
-                    'type' => 'integer',
-                    'description' => 'Currency ID for reduction amount',
-                ],
-                'taxIncluded' => [
-                    'type' => 'boolean',
-                    'Whether reduction amount is tax included',
-                ],
-            ],
+            'description' => 'Fixed reduction amount, its three fields sent together. Setting reductionPercent removes it.',
         ]
     )]
-    public ?array $reductionAmount;
+    public ?DiscountReductionAmount $reductionAmount;
     public ?int $giftProductId;
     public ?int $giftCombinationId;
 
@@ -170,8 +161,8 @@ class Discount
                                     'type' => 'array',
                                     'items' => ['type' => 'integer'],
                                 ],
-                                'required' => ['type', 'itemIds'],
                             ],
+                            'required' => ['type', 'itemIds'],
                         ],
                     ],
                     'type' => [
@@ -183,8 +174,8 @@ class Discount
                             'at_least_one_product_rule',
                         ],
                     ],
-                    'required' => ['quantity', 'rules'],
                 ],
+                'required' => ['quantity', 'rules'],
             ],
         ]
     )]
@@ -201,62 +192,48 @@ class Discount
 
     #[ApiProperty(
         openapiContext: [
-            'type' => 'object',
-            'description' => 'Minimum amount required',
-            'properties' => [
-                'amount' => [
-                    'type' => 'number',
-                    'description' => 'Minimum amount value',
-                ],
-                'currencyId' => [
-                    'type' => 'integer',
-                    'description' => 'Currency ID for minimum amount',
-                ],
-                'taxIncluded' => [
-                    'type' => 'boolean',
-                    'Whether minimum amount is tax included',
-                ],
-                'shippingIncluded' => [
-                    'type' => 'boolean',
-                    'description' => 'Whether minimum amount includes shipping',
-                ],
-            ],
+            'description' => 'Minimum cart amount, amount and currencyId required when it is sent. Null removes it.',
         ]
     )]
-    public ?array $minimumAmount;
+    public ?DiscountMinimumAmount $minimumAmount;
 
     public ?int $customerId;
+    /**
+     * @var int[]|null
+     */
     #[ApiProperty(
         openapiContext: [
-            'type' => 'array',
             'description' => 'Customer group IDs for which the discount is valid',
-            'items' => ['type' => 'integer'],
         ]
     )]
     public ?array $customerGroupIds;
 
+    /**
+     * @var int[]|null
+     */
     #[ApiProperty(
         openapiContext: [
-            'type' => 'array',
             'description' => 'Carrier IDs for which the discount is valid',
-            'items' => ['type' => 'integer'],
         ]
     )]
     public ?array $carrierIds;
 
+    /**
+     * @var int[]|null
+     */
     #[ApiProperty(
         openapiContext: [
-            'type' => 'array',
             'description' => 'Country IDs for which the discount is valid',
-            'items' => ['type' => 'integer'],
         ]
     )]
     public ?array $countryIds;
+
+    /**
+     * @var int[]|null
+     */
     #[ApiProperty(
         openapiContext: [
-            'type' => 'array',
             'description' => 'Discount Type IDs compatible with the discount',
-            'items' => ['type' => 'integer'],
         ]
     )]
     public ?array $compatibleDiscountTypeIds;

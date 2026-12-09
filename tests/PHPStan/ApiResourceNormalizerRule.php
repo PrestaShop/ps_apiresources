@@ -74,6 +74,9 @@ final class ApiResourceNormalizerRule implements Rule
      * @var list<string>
      */
     private const ALLOWED_CLASSES = [
+        // Valid: the SearchCustomers result indexes the groups by group id with database names, which the mapping
+        // can't turn into a list (@index targets positions), so the groups are reshaped before the denormalization.
+        'PrestaShop\\Module\\APIResources\\ApiPlatform\\Normalizer\\FoundCustomerDenormalizer',
         // Valid: complex denormalization of product-combination generation input.
         'PrestaShop\\Module\\APIResources\\ApiPlatform\\Normalizer\\GenerateCombinationsSerializer',
         'PrestaShop\\Module\\APIResources\\ApiPlatform\\Normalizer\\GetSearchTermAliasesQuerySerializer',
@@ -88,6 +91,12 @@ final class ApiResourceNormalizerRule implements Rule
         // "@index" placeholder at a time, so this normalizer flattens the query result to keep a
         // single format on both the read and write operations of the CarrierRanges resource.
         'PrestaShop\\Module\\APIResources\\ApiPlatform\\Normalizer\\CarrierRangesCollectionNormalizer',
+        // Valid: SetProductImagesForAllShopCommand collects its ProductImageSetting value
+        // objects through an addProductSetting() adder that the generic serializer cannot
+        // drive from a JSON body, the GetShopProductImages {imageId, cover} pairs are exposed
+        // as imageIds and coverImageId per shop, which CQRSQueryMapping cannot compute, and the
+        // request body and response are a top-level list instead of the resource object.
+        'PrestaShop\\Module\\APIResources\\ApiPlatform\\Normalizer\\ShopProductImagesSerializer',
     ];
 
     public function getNodeType(): string
