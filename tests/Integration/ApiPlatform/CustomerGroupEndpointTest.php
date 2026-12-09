@@ -170,6 +170,31 @@ class CustomerGroupEndpointTest extends ApiTestCase
         $this->deleteItem('/customers/groups/99999', ['customer_group_write'], Response::HTTP_NOT_FOUND);
     }
 
+    public function testDeleteDefaultCustomerGroup(): void
+    {
+        $defaultGroupId = (int) \Configuration::get('PS_CUSTOMER_GROUP');
+
+        // The core refuses a default group from PrestaShop 9.3.0; before, the legacy model throws an exception
+        // the core does not map: the request answers 500 and the group is not deleted either
+        $expectedStatus = self::isVersionAtLeast('9.3.0') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_INTERNAL_SERVER_ERROR;
+        $this->deleteItem('/customers/groups/' . $defaultGroupId, ['customer_group_write'], $expectedStatus);
+        // The fixture has no French name (group_lang is restored after the language is added), and the US
+        // localization pack of the test shop displays the prices of the default groups tax excluded
+        $this->assertEquals(
+            [
+                'customerGroupId' => $defaultGroupId,
+                'names' => [
+                    'en-US' => 'Customer',
+                ],
+                'reductionPercent' => 0.0,
+                'displayPriceTaxExcluded' => true,
+                'showPrice' => true,
+                'shopIds' => [1],
+            ],
+            $this->getItem('/customers/groups/' . $defaultGroupId, ['customer_group_read'])
+        );
+    }
+
     public function testAddCustomerGroup(): int
     {
         $itemsCount = $this->countItems('/customers/groups', ['customer_group_read']);
