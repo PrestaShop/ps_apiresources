@@ -69,6 +69,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'defaultValues' => self::INDEXATION_DEFAULT_VALUES,
             ],
             validationContext: ['groups' => ['Default', 'Create']],
+            // Every field has a default: a POST without body indexes the products not indexed yet
+            allowEmptyBody: true,
             CQRSCommand: SearchIndexationCommand::class,
             CQRSQuery: GetIndexedProductsCount::class,
             scopes: ['search_write'],
@@ -84,7 +86,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Index the products for the search.',
                 description: 'Indexes the products of the shop context for the search, then returns the status of the index '
                     . '(200). With full set to true the whole index is rebuilt, otherwise only the products not indexed yet '
-                    . 'are added; productId restricts the indexation to one product. A list of shops (shopIds) is indexed '
+                    . 'are added (the default, also without body); productId restricts the indexation to one product. A list of shops (shopIds) is indexed '
                     . 'like all shops. Replaces the cron link of the back '
                     . 'office. Available from PrestaShop 9.3.0.',
             ),

@@ -92,7 +92,7 @@ class SearchIndexationEndpointTest extends ApiTestCase
             $this->getItem('/search-indexation', ['search_read'])
         );
 
-        // full defaults to false: only the products not indexed yet are indexed
+        // Without body full defaults to false: only the products not indexed yet are indexed
         $response = $this->createItem('/search-indexation', [], ['search_write'], Response::HTTP_OK);
         $this->assertEquals(['indexed' => $total, 'total' => $total], $response);
         $this->assertProductIndexed(1);
