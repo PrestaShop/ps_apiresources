@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PrestaShop\PrestaShop\Adapter\Module\Repository\ModuleRepository;
 use PrestaShop\PrestaShop\Core\Version;
 use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 
@@ -67,44 +68,28 @@ class VersionedEndpointsTest extends ApiTestCase
 
     /**
      * The tests fail intermittently on CI with the test resource unknown to the kernel (no route, no scope),
-     * see https://github.com/PrestaShop/ps_apiresources/issues/462. Fail right away with what the kernel
-     * actually loaded, so that a failing run tells which step is missing.
+     * see https://github.com/PrestaShop/ps_apiresources/issues/462: the failures so far show an admin-api
+     * container compiled without ps_apiresources. The container is then compiled again once; the diagnostic
+     * is reported as a warning when that second compilation has the route, and as the failure otherwise.
      */
     protected function setUp(): void
     {
         parent::setUp();
 
-        $kernel = static::bootKernel();
-        $container = static::getContainer();
-        try {
-            $container->get('router')->match('/test/module/versioned/always/hook/1');
-            $routeFound = true;
-        } catch (RoutingException) {
-            $routeFound = false;
+        $diagnostic = self::getMissingRouteDiagnostic();
+        if (null === $diagnostic) {
+            return;
         }
 
-        if (!$routeFound) {
-            $containerFile = (new \ReflectionObject($kernel->getContainer()))->getFileName();
-            $diagnostic = [
-                'pid' => getmypid(),
-                'resource_file_exists' => file_exists(self::getInstalledResourcePath()),
-                'resource_file_mtime' => @filemtime(self::getInstalledResourcePath()) ?: null,
-                'container_file' => $containerFile,
-                'container_file_mtime' => $containerFile ? @filemtime($containerFile) : null,
-                'module_active_in_container' => $container->hasParameter('prestashop.active_modules')
-                    ? in_array('ps_apiresources', $container->getParameter('prestashop.active_modules'), true)
-                    : 'parameter missing',
-                'resource_directories' => $container->hasParameter('api_platform.resource_class_directories')
-                    ? $container->getParameter('api_platform.resource_class_directories')
-                    : 'parameter missing',
-                'now' => time(),
-            ];
+        self::clearCache();
+        $retryDiagnostic = self::getMissingRouteDiagnostic();
+        if (null !== $retryDiagnostic) {
+            self::fail('The test resource is not registered in the kernel, even after a cache clear: '
+                . json_encode(['first_boot' => $diagnostic, 'after_cache_clear' => $retryDiagnostic], JSON_UNESCAPED_SLASHES));
         }
-        static::ensureKernelShutdown();
 
-        if (!$routeFound) {
-            self::fail('The test resource is not registered in the kernel: ' . json_encode($diagnostic, JSON_UNESCAPED_SLASHES));
-        }
+        trigger_error('The test resource was missing from the kernel until a cache clear: '
+            . json_encode($diagnostic, JSON_UNESCAPED_SLASHES), E_USER_WARNING);
     }
 
     public static function getProtectedEndpoints(): iterable
@@ -168,6 +153,71 @@ class VersionedEndpointsTest extends ApiTestCase
             '/test/module/versioned/never/hook/1',
             false,
         ];
+    }
+
+    /**
+     * The module list the container was compiled with is compared with what the database and
+     * ModuleRepository::getActiveModules() return now: getActiveModules() returns an empty list on any
+     * exception, which a container compiled at that moment would keep.
+     *
+     * @return array<string, mixed>|null null when the test route is registered
+     */
+    private static function getMissingRouteDiagnostic(): ?array
+    {
+        $kernel = static::bootKernel();
+        $container = static::getContainer();
+        try {
+            $container->get('router')->match('/test/module/versioned/always/hook/1');
+            $routeFound = true;
+        } catch (RoutingException) {
+            $routeFound = false;
+        }
+        if ($routeFound) {
+            static::ensureKernelShutdown();
+
+            return null;
+        }
+
+        $containerFile = (new \ReflectionObject($kernel->getContainer()))->getFileName();
+        $activeModules = $container->hasParameter('prestashop.active_modules')
+            ? $container->getParameter('prestashop.active_modules')
+            : 'parameter missing';
+        $activeModulesReadNow = (new ModuleRepository(_PS_ROOT_DIR_, _PS_MODULE_DIR_))->getActiveModules();
+        $diagnostic = [
+            'pid' => getmypid(),
+            'resource_file_exists' => file_exists(self::getInstalledResourcePath()),
+            'resource_file_mtime' => @filemtime(self::getInstalledResourcePath()) ?: null,
+            'container_file' => $containerFile,
+            'container_file_mtime' => $containerFile ? @filemtime($containerFile) : null,
+            'module_active_in_container' => is_array($activeModules) ? in_array('ps_apiresources', $activeModules, true) : $activeModules,
+            'active_module_count_in_container' => is_array($activeModules) ? count($activeModules) : $activeModules,
+            'module_active_read_now' => in_array('ps_apiresources', $activeModulesReadNow, true),
+            'active_module_count_read_now' => count($activeModulesReadNow),
+            'module_active_in_db' => self::readModuleActiveInDatabase(),
+            'module_folder_exists' => is_dir(_PS_MODULE_DIR_ . 'ps_apiresources'),
+            'resource_directories' => $container->hasParameter('api_platform.resource_class_directories')
+                ? $container->getParameter('api_platform.resource_class_directories')
+                : 'parameter missing',
+            'now' => time(),
+        ];
+        static::ensureKernelShutdown();
+
+        return $diagnostic;
+    }
+
+    private static function readModuleActiveInDatabase(): string
+    {
+        if (!defined('_DB_PREFIX_')) {
+            return '_DB_PREFIX_ not defined';
+        }
+
+        try {
+            $active = \Db::getInstance()->getValue('SELECT `active` FROM `' . _DB_PREFIX_ . 'module` WHERE `name` = "ps_apiresources"');
+        } catch (\Throwable $exception) {
+            return get_class($exception) . ': ' . $exception->getMessage();
+        }
+
+        return false === $active ? 'not installed' : (string) $active;
     }
 
     private static function getFixtureResourcePath(): string
