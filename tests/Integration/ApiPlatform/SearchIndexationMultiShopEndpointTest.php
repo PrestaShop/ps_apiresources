@@ -31,7 +31,7 @@ use Tests\Resources\Resetter\FeatureFlagResetter;
 use Tests\Resources\Resetter\ShopResetter;
 
 /**
- * The shop context of the search indexation: an unknown shop group answers 404.
+ * The shop context of the search indexation: an unknown shop group answers 404 on the status and on the indexation.
  */
 class SearchIndexationMultiShopEndpointTest extends ApiTestCase
 {
@@ -54,7 +54,7 @@ class SearchIndexationMultiShopEndpointTest extends ApiTestCase
         self::updateConfiguration(MultistoreConfig::FEATURE_STATUS, 1);
         self::updateConfiguration('PS_ADMIN_API_FORCE_DEBUG_SECURED', 0);
         self::addShop('Second shop for search indexation tests', (int) \Shop::getGroupFromShop(self::DEFAULT_SHOP_ID, true));
-        self::createApiClient(['search_write']);
+        self::createApiClient(['search_read', 'search_write']);
         self::getContainer()->get(FeatureFlagManager::class)->enable(FeatureFlagSettings::FEATURE_FLAG_ADMIN_API_MULTISTORE);
     }
 
@@ -68,11 +68,14 @@ class SearchIndexationMultiShopEndpointTest extends ApiTestCase
 
     public static function getProtectedEndpoints(): iterable
     {
+        yield 'get indexation endpoint' => ['GET', '/search-indexation?allShops=1'];
         yield 'indexation endpoint' => ['POST', '/search-indexation?allShops=1'];
     }
 
     public function testUnknownShopGroup(): void
     {
-        $this->createItem('/search-indexation?shopGroupId=' . self::NON_EXISTENT_SHOP_GROUP_ID, ['full' => false], ['search_write'], Response::HTTP_NOT_FOUND);
+        $context = '?shopGroupId=' . self::NON_EXISTENT_SHOP_GROUP_ID;
+        $this->getItem('/search-indexation' . $context, ['search_read'], Response::HTTP_NOT_FOUND);
+        $this->createItem('/search-indexation' . $context, ['full' => false], ['search_write'], Response::HTTP_NOT_FOUND);
     }
 }

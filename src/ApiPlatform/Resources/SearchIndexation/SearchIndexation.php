@@ -47,6 +47,10 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSQuery: GetIndexedProductsCount::class,
             scopes: ['search_read'],
             CQRSQueryMapping: self::QUERY_MAPPING,
+            exceptionToStatus: [
+                SearchIndexationShopNotFoundException::class => Response::HTTP_NOT_FOUND,
+                SearchIndexationShopGroupNotFoundException::class => Response::HTTP_NOT_FOUND,
+            ],
             openapi: new OpenApiOperation(
                 summary: 'Get the status of the product search index.',
                 description: 'Returns how many searchable products (enabled and visible in search) are indexed, out of how many. '
