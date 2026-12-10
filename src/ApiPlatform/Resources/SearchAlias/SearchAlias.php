@@ -25,12 +25,15 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\SearchAlias;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Domain\Alias\Command\AddSearchTermAliasesCommand;
+use PrestaShop\PrestaShop\Core\Domain\Alias\Command\DeleteSearchTermAliasesCommand;
 use PrestaShop\PrestaShop\Core\Domain\Alias\Command\UpdateSearchTermAliasesCommand;
 use PrestaShop\PrestaShop\Core\Domain\Alias\Exception\AliasConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Alias\Exception\AliasNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Alias\Query\GetAliasesBySearchTermForEditing;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSCreate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSDelete;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
 use Symfony\Component\HttpFoundation\Response;
@@ -61,6 +64,16 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: ['search_alias_write'],
             CQRSCommandMapping: self::UPDATE_COMMAND_MAPPING,
             CQRSQueryMapping: self::QUERY_MAPPING,
+        ),
+        new CQRSDelete(
+            uriTemplate: '/search-aliases/{searchTerm}',
+            CQRSCommand: DeleteSearchTermAliasesCommand::class,
+            scopes: ['search_alias_write'],
+            openapi: new OpenApiOperation(
+                summary: 'Delete the aliases of a search term.',
+                description: 'Deletes every alias of the search term. A search term without alias answers 204 too, '
+                    . 'like its GET answers an empty list of aliases.',
+            ),
         ),
     ],
     exceptionToStatus: [
