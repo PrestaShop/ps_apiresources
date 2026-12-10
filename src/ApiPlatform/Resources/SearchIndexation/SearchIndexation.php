@@ -25,7 +25,6 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\SearchIndexation;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
-use PrestaShop\PrestaShop\Core\Domain\Product\Exception\ProductConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Search\Command\SearchIndexationCommand;
 use PrestaShop\PrestaShop\Core\Domain\Search\Exception\SearchIndexationException;
 use PrestaShop\PrestaShop\Core\Domain\Search\Exception\SearchIndexationProductNotFoundException;
@@ -76,7 +75,6 @@ use Symfony\Component\Validator\Constraints as Assert;
                 SearchIndexationShopNotFoundException::class => Response::HTTP_NOT_FOUND,
                 SearchIndexationShopGroupNotFoundException::class => Response::HTTP_NOT_FOUND,
                 SearchIndexationException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
-                ProductConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
             ],
             openapi: new OpenApiOperation(
                 summary: 'Index the products for the search.',
@@ -92,18 +90,16 @@ use Symfony\Component\Validator\Constraints as Assert;
 class SearchIndexation
 {
     #[ApiProperty(
-        writable: false,
         openapiContext: [
-            'description' => 'Number of searchable products that are indexed.',
+            'description' => 'Number of searchable products that are indexed. Read only.',
             'example' => 18,
         ],
     )]
     public int $indexed;
 
     #[ApiProperty(
-        writable: false,
         openapiContext: [
-            'description' => 'Number of searchable products: enabled and visible in search.',
+            'description' => 'Number of searchable products: enabled and visible in search. Read only.',
             'example' => 19,
         ],
     )]

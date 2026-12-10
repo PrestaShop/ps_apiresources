@@ -52,6 +52,7 @@ class SearchIndexationMultiShopEndpointTest extends ApiTestCase
         ConfigurationResetter::resetConfiguration();
 
         self::updateConfiguration(MultistoreConfig::FEATURE_STATUS, 1);
+        self::updateConfiguration('PS_ADMIN_API_FORCE_DEBUG_SECURED', 0);
         self::addShop('Second shop for search indexation tests', (int) \Shop::getGroupFromShop(self::DEFAULT_SHOP_ID, true));
         self::createApiClient(['search_write']);
         self::getContainer()->get(FeatureFlagManager::class)->enable(FeatureFlagSettings::FEATURE_FLAG_ADMIN_API_MULTISTORE);
