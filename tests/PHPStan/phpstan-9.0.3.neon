@@ -74,3 +74,9 @@ parameters:
             message: "#Class .*Domain\\\\Search\\\\.* not found.#"
             identifier: class.notFound
             path: ../../src/ApiPlatform/Resources/SearchIndexation/SearchIndexation.php
+        # GetSearchSettings, UpdateSearchSettingsCommand and SearchSettingsConstraintException only exist since PrestaShop 9.3
+        # with the related core PR: the operations declare minVersion 9.3.0 so they are filtered out of the API on this core version.
+        -
+            message: "#Class .*Search\\\\(Query\\\\GetSearchSettings|Command\\\\UpdateSearchSettingsCommand|Exception\\\\SearchSettingsConstraintException) not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/SearchSettings/SearchSettings.php
