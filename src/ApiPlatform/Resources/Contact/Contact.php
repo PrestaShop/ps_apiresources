@@ -40,6 +40,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/contacts/{contactId}',
+            requirements: ['contactId' => '\d+'],
             CQRSQuery: GetContactForEditing::class,
             scopes: [
                 'contact_read',
@@ -59,6 +60,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/contacts/{contactId}',
+            requirements: ['contactId' => '\d+'],
             validationContext: ['groups' => ['Default', 'Update']],
             CQRSCommand: EditContactCommand::class,
             CQRSQuery: GetContactForEditing::class,
