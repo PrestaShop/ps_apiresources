@@ -193,7 +193,8 @@ existing deviation is never a precedent.
 - **Identifiers in the URI** carry `requirements: ['entityId' => '\d+']`
   on every item operation (documented as integers, non-numeric values
   answer 404); one unconstrained operation makes the others answer 405
-  on `/x/abc`, since its route matches.
+  on `/x/abc`, since its route matches. The `ApiResourceIdRequirementRule`
+  PHPStan rule fails the CI on a `{...Id}` placeholder without it.
 - **Bulk operations** use the `bulk-` prefix: `/contacts/bulk-delete`,
   `/attributes/groups/bulk-delete`. The bulk parameter name must be
   plural domain + `Ids` (e.g. `attributeGroupIds`). The method follows
