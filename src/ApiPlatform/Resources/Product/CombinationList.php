@@ -35,6 +35,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSPaginate(
             uriTemplate: '/products/{productId}/combinations',
+            requirements: ['productId' => '\d+'],
             CQRSQuery: GetEditableCombinationsList::class,
             scopes: [
                 'product_read',

@@ -61,6 +61,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/api-clients/{apiClientId}',
+            requirements: ['apiClientId' => '\d+'],
             read: false,
             CQRSCommand: EditApiClientCommand::class,
             CQRSQuery: GetApiClientForEditing::class,

@@ -76,6 +76,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/discounts/{discountId}',
+            requirements: ['discountId' => '\d+'],
             CQRSCommand: DeleteDiscountCommand::class,
             scopes: [
                 'discount_write',

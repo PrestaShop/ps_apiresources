@@ -32,6 +32,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSCreate(
             uriTemplate: '/products/{productId}/generate-combinations',
+            requirements: ['productId' => '\d+'],
             CQRSCommand: GenerateProductCombinationsCommand::class,
             scopes: [
                 'product_write',
