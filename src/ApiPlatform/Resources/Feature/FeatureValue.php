@@ -42,6 +42,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/features/values/{featureValueId}',
+            requirements: ['featureValueId' => '\d+'],
             CQRSQuery: GetFeatureValueForEditing::class,
             scopes: [
                 'feature_value_read',
@@ -61,6 +62,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/features/values/{featureValueId}',
+            requirements: ['featureValueId' => '\d+'],
             validationContext: ['groups' => ['Default', 'Update']],
             CQRSCommand: EditFeatureValueCommand::class,
             CQRSQuery: GetFeatureValueForEditing::class,
@@ -72,6 +74,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/features/values/{featureValueId}',
+            requirements: ['featureValueId' => '\d+'],
             CQRSCommand: DeleteFeatureValueCommand::class,
             scopes: [
                 'feature_value_write',
