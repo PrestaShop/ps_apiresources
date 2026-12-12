@@ -42,6 +42,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/attributes/attributes/{attributeId}',
+            requirements: ['attributeId' => '\d+'],
             CQRSQuery: GetAttributeForEditing::class,
             scopes: [
                 'attribute_read',
@@ -61,6 +62,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/attributes/attributes/{attributeId}',
+            requirements: ['attributeId' => '\d+'],
             validationContext: ['groups' => ['Default', 'Update']],
             CQRSCommand: EditAttributeCommand::class,
             CQRSQuery: GetAttributeForEditing::class,
