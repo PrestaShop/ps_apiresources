@@ -69,6 +69,10 @@ use Symfony\Component\Validator\Constraints as Assert;
             uriTemplate: '/search-aliases/{searchTerm}',
             CQRSCommand: DeleteSearchTermAliasesCommand::class,
             scopes: ['search_alias_write'],
+            // An unknown search term deletes nothing and answers 204: AliasNotFoundException of the resource map is never thrown
+            exceptionToStatus: [
+                AliasConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
+            ],
             openapi: new OpenApiOperation(
                 summary: 'Delete the aliases of a search term.',
                 description: 'Deletes every alias of the search term. A search term without alias answers 204 too, '
