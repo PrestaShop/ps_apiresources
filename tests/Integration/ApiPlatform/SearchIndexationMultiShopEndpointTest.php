@@ -38,6 +38,8 @@ class SearchIndexationMultiShopEndpointTest extends ApiTestCase
     private const DEFAULT_SHOP_ID = 1;
     private const NON_EXISTENT_SHOP_GROUP_ID = 999;
 
+    private static int $secondShopId;
+
     public static function setUpBeforeClass(): void
     {
         // The indexation status only exists since PrestaShop 9.3.0
@@ -53,7 +55,7 @@ class SearchIndexationMultiShopEndpointTest extends ApiTestCase
 
         self::updateConfiguration(MultistoreConfig::FEATURE_STATUS, 1);
         self::updateConfiguration('PS_ADMIN_API_FORCE_DEBUG_SECURED', 0);
-        self::addShop('Second shop for search indexation tests', (int) \Shop::getGroupFromShop(self::DEFAULT_SHOP_ID, true));
+        self::$secondShopId = self::addShop('Second shop for search indexation tests', (int) \Shop::getGroupFromShop(self::DEFAULT_SHOP_ID, true));
         self::createApiClient(['search_read', 'search_write']);
         self::getContainer()->get(FeatureFlagManager::class)->enable(FeatureFlagSettings::FEATURE_FLAG_ADMIN_API_MULTISTORE);
     }
@@ -77,5 +79,13 @@ class SearchIndexationMultiShopEndpointTest extends ApiTestCase
         $context = '?shopGroupId=' . self::NON_EXISTENT_SHOP_GROUP_ID;
         $this->getItem('/search-indexation' . $context, ['search_read'], Response::HTTP_NOT_FOUND);
         $this->createItem('/search-indexation' . $context, ['full' => false], ['search_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    public function testListOfShopsIsRefused(): void
+    {
+        // The indexation and its count only run on one shop, one shop group or all shops
+        $context = '?shopIds=' . self::DEFAULT_SHOP_ID . ',' . self::$secondShopId;
+        $this->getItem('/search-indexation' . $context, ['search_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->createItem('/search-indexation' . $context, ['full' => false], ['search_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 }

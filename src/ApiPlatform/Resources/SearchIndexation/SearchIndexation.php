@@ -27,6 +27,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Domain\Search\Command\SearchIndexationCommand;
 use PrestaShop\PrestaShop\Core\Domain\Search\Exception\SearchIndexationException;
+use PrestaShop\PrestaShop\Core\Domain\Search\Exception\SearchIndexationInvalidContextException;
 use PrestaShop\PrestaShop\Core\Domain\Search\Exception\SearchIndexationProductNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Search\Exception\SearchIndexationShopGroupNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Search\Exception\SearchIndexationShopNotFoundException;
@@ -50,13 +51,15 @@ use Symfony\Component\Validator\Constraints as Assert;
             exceptionToStatus: [
                 SearchIndexationShopNotFoundException::class => Response::HTTP_NOT_FOUND,
                 SearchIndexationShopGroupNotFoundException::class => Response::HTTP_NOT_FOUND,
+                SearchIndexationInvalidContextException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
             ],
             openapi: new OpenApiOperation(
                 summary: 'Get the status of the product search index.',
                 description: 'Returns how many searchable products (enabled and visible in search) are indexed, out of how many. '
                     . 'With a single shop context the settings of that shop are used; with a shop group or all shops, '
-                    . 'each product counts once with the settings of its default shop; a list of shops (shopIds) is '
-                    . 'counted like all shops. '
+                    . 'each product counts once with the settings of its default shop. A list of shops (shopIds) is '
+                    . 'refused (422) and an unknown shop group answers 404; an unknown shopId currently fails in the shop '
+                    . 'context of the Admin API before the count. '
                     . 'This is a singleton resource: it has no identifier. Available from PrestaShop 9.3.0.',
             ),
         ),
@@ -86,8 +89,9 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Index the products for the search.',
                 description: 'Indexes the products of the shop context for the search, then returns the status of the index '
                     . '(200). With full set to true the whole index is rebuilt, otherwise only the products not indexed yet '
-                    . 'are added (the default, also without body); productId restricts the indexation to one product. A list of shops (shopIds) is indexed '
-                    . 'like all shops. Replaces the cron link of the back '
+                    . 'are added (the default, also without body); productId restricts the indexation to one product. A list '
+                    . 'of shops (shopIds) is refused (422) and an unknown shop group answers 404; an unknown shopId currently '
+                    . 'fails in the shop context of the Admin API before the indexation. Replaces the cron link of the back '
                     . 'office. Available from PrestaShop 9.3.0.',
             ),
         ),
