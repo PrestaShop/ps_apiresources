@@ -24,6 +24,8 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Product;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
+use ApiPlatform\OpenApi\Model\RequestBody;
 use PrestaShop\Decimal\DecimalNumber;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\DefaultLanguage;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
@@ -35,6 +37,9 @@ use PrestaShop\PrestaShop\Core\Domain\Product\Exception\ProductNotFoundException
 use PrestaShop\PrestaShop\Core\Domain\Product\Pack\ValueObject\PackStockType;
 use PrestaShop\PrestaShop\Core\Domain\Product\ProductSettings;
 use PrestaShop\PrestaShop\Core\Domain\Product\Query\GetProductForEditing;
+use PrestaShop\PrestaShop\Core\Domain\Product\SpecificPrice\Command\RemoveSpecificPricePriorityForProductCommand;
+use PrestaShop\PrestaShop\Core\Domain\Product\SpecificPrice\Command\SetSpecificPricePriorityForProductCommand;
+use PrestaShop\PrestaShop\Core\Domain\Product\SpecificPrice\ValueObject\PriorityList;
 use PrestaShop\PrestaShop\Core\Domain\Product\Stock\ValueObject\OutOfStockType;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\DeliveryTimeNoteType;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\Gtin;
@@ -51,6 +56,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\CQRSCreate;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSDelete;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -96,6 +102,75 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommandMapping: [
                 '[_context][shopConstraint]' => '[shopConstraint]',
             ]
+        ),
+        new CQRSUpdate(
+            uriTemplate: '/products/{productId}/specific-price-priorities',
+            requirements: ['productId' => '\d+'],
+            validationContext: ['groups' => ['Default', 'SpecificPricePriorities']],
+            CQRSCommand: SetSpecificPricePriorityForProductCommand::class,
+            CQRSQuery: GetProductForEditing::class,
+            scopes: ['product_write'],
+            CQRSQueryMapping: Product::QUERY_MAPPING,
+            CQRSCommandMapping: [
+                '[specificPricePriorities]' => '[priorities]',
+            ],
+            openapi: new OpenApiOperation(
+                summary: 'Set the specific price priorities of a product.',
+                description: 'Replaces the order in which the conditions of the specific prices of the product are '
+                    . 'compared, instead of the priorities of the shop, and returns the updated product.',
+                // The body generated from SetSpecificPricePriorityForProductCommand is empty: its accessor
+                // (getPriorityList) is not named after its constructor parameter (priorities)
+                requestBody: new RequestBody(
+                    'The specific price priorities of the product, the first one compared first.',
+                    new \ArrayObject([
+                        'application/json' => [
+                            'schema' => [
+                                'type' => 'object',
+                                'required' => ['specificPricePriorities'],
+                                'properties' => [
+                                    'specificPricePriorities' => [
+                                        'type' => 'array',
+                                        'items' => [
+                                            'type' => 'string',
+                                            'enum' => [
+                                                PriorityList::PRIORITY_SHOP,
+                                                PriorityList::PRIORITY_CURRENCY,
+                                                PriorityList::PRIORITY_COUNTRY,
+                                                PriorityList::PRIORITY_GROUP,
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                            'example' => [
+                                'specificPricePriorities' => [
+                                    PriorityList::PRIORITY_SHOP,
+                                    PriorityList::PRIORITY_CURRENCY,
+                                    PriorityList::PRIORITY_COUNTRY,
+                                    PriorityList::PRIORITY_GROUP,
+                                ],
+                            ],
+                        ],
+                    ]),
+                    true,
+                ),
+            ),
+        ),
+        new CQRSDelete(
+            uriTemplate: '/products/{productId}/specific-price-priorities',
+            requirements: ['productId' => '\d+'],
+            CQRSCommand: RemoveSpecificPricePriorityForProductCommand::class,
+            scopes: ['product_write'],
+            extraProperties: [
+                // A CQRSDelete reads the resource back from PrestaShop 9.2.2, older versions answer 204
+                'CQRSQuery' => GetProductForEditing::class,
+                'CQRSQueryMapping' => Product::QUERY_MAPPING,
+            ],
+            openapi: new OpenApiOperation(
+                summary: 'Reset the specific price priorities of a product.',
+                description: 'The product uses the specific price priorities of the shop again. Returns the updated '
+                    . 'product from PrestaShop 9.2.2, no content before.',
+            ),
         ),
     ],
     exceptionToStatus: [
@@ -336,6 +411,38 @@ class Product
 
     public int $defaultCategoryId;
 
+    /**
+     * @var string[]|null
+     */
+    #[ApiProperty(openapiContext: [
+        'description' => 'Order in which the conditions of the specific prices of the product are compared when '
+            . 'several of them apply; omitted when the product uses the priorities of the shop. Set with '
+            . 'PUT /products/{productId}/specific-price-priorities, reset to the shop priorities with DELETE.',
+        'items' => [
+            'type' => 'string',
+            'enum' => [
+                PriorityList::PRIORITY_SHOP,
+                PriorityList::PRIORITY_CURRENCY,
+                PriorityList::PRIORITY_COUNTRY,
+                PriorityList::PRIORITY_GROUP,
+            ],
+        ],
+        'example' => ['id_shop', 'id_currency', 'id_country', 'id_group'],
+    ])]
+    // Written by PUT /products/{productId}/specific-price-priorities only
+    #[Assert\NotNull(groups: ['SpecificPricePriorities'])]
+    #[Assert\Count(min: 1, groups: ['SpecificPricePriorities'])]
+    #[Assert\All([
+        new Assert\Choice(choices: [
+            PriorityList::PRIORITY_SHOP,
+            PriorityList::PRIORITY_CURRENCY,
+            PriorityList::PRIORITY_COUNTRY,
+            PriorityList::PRIORITY_GROUP,
+        ]),
+    ])]
+    #[Assert\Unique]
+    public ?array $specificPricePriorities = null;
+
     public const QUERY_MAPPING = [
         '[_context][shopConstraint]' => '[shopConstraint]',
         '[_context][langId]' => '[displayLanguageId]',
@@ -396,6 +503,7 @@ class Product
         '[categoriesInformation][categoriesInformation][@index][name]' => '[categories][@index][name]',
         '[categoriesInformation][categoriesInformation][@index][displayName]' => '[categories][@index][displayName]',
         '[categoriesInformation][defaultCategoryId]' => '[defaultCategoryId]',
+        '[pricesInformation][specificPricePriorities][priorities]' => '[specificPricePriorities]',
         // The virtual file query result only holds its product id since PrestaShop 9.3, the mapping is
         // skipped when the product has no virtual file (a null target is not writable)
         '[productId]' => '[virtualProductFile][productId]',
