@@ -38,6 +38,7 @@ use Symfony\Component\Yaml\Yaml;
 class GenerateApiTrackingTableCommand extends Command
 {
     private const REASON_BACK_OFFICE_UI = 'Back office UI feature, out of API scope';
+    private const REASON_UNUSED_LEGACY = 'Unused legacy query, candidate for deprecation in the core';
     private const USELESS_DUPLICATE = 'Duplicate of another endpoint, not relevant for the Admin API';
     private const REASON_REPLACED_BY_ADMIN_API = 'Legacy webservice feature, replaced by the Admin API';
 
@@ -70,6 +71,8 @@ class GenerateApiTrackingTableCommand extends Command
         'BulkDeleteQuickAccessCommand' => self::REASON_BACK_OFFICE_UI,
         'ToggleQuickAccessNewWindowCommand' => self::REASON_BACK_OFFICE_UI,
         'GetQuickAccessForEditing' => self::REASON_BACK_OFFICE_UI,
+        // Never used anywhere in the core, the Cart endpoints do not expose it.
+        'GetLastEmptyCustomerCart' => self::REASON_UNUSED_LEGACY,
         'AddWebserviceKeyCommand' => self::REASON_REPLACED_BY_ADMIN_API,
         'EditWebserviceKeyCommand' => self::REASON_REPLACED_BY_ADMIN_API,
         'DeleteWebserviceKeyCommand' => self::REASON_REPLACED_BY_ADMIN_API,
