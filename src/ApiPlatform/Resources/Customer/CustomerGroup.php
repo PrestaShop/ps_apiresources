@@ -137,6 +137,8 @@ class CustomerGroup
     public array $shopIds;
 
     public const QUERY_MAPPING = [
+        // Null unless the request targets a single shop: the query then reads no authorized modules
+        '[_context][shopConstraint][shopId]' => '[shopId]',
         '[id]' => '[customerGroupId]',
         '[localizedNames]' => '[names]',
         '[reduction]' => '[reductionPercent]',
