@@ -22,7 +22,6 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
-use PrestaShop\PrestaShop\Adapter\OrderReturn\Repository\OrderReturnRepository;
 use PrestaShop\PrestaShop\Core\Domain\OrderReturn\Exception\OrderReturnNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -135,10 +134,7 @@ class OrderReturnActionsEndpointTest extends ApiTestCase
     public function testListOnlyTheLinesOfTheOrderReturn(): void
     {
         // Until PrestaShop/PrestaShop#43434, the list holds the customized lines of every return of the order, lists
-        // them twice and leaves customizationFields empty. The fix adds OrderReturnRepository::getProductLines().
-        if (!method_exists(OrderReturnRepository::class, 'getProductLines')) {
-            $this->markTestSkipped('Requires the GetOrderReturnProducts fix of PrestaShop/PrestaShop#43434');
-        }
+        // them twice and leaves customizationFields empty
         $classicReturnId = $this->seedOrderReturn();
 
         // A second return of the same order holds a customized line of the order detail 1 (a text field)
@@ -177,6 +173,78 @@ class OrderReturnActionsEndpointTest extends ApiTestCase
                 ],
             ],
         ], $this->listProducts($customizedReturnId));
+    }
+
+    public function testDeleteCustomizedLinesFromOrderReturn(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+        // A return with the plain and a customized line of the order detail 1, next to the plain line of the order
+        // detail 2; a second return with the plain line of the order detail 1 and a customized line of the order
+        // detail 2 only (PrestaShop/PrestaShop#43434 lists each customized line once, with its data)
+        $orderReturnId = $this->seedOrderReturn();
+        $this->addCustomizedLine($orderReturnId, 1, 9101);
+        \Db::getInstance()->insert('order_return', [
+            'id_customer' => 2,
+            'id_order' => 1,
+            'state' => 1,
+            'question' => 'Seed of a return whose order detail 2 is only customized',
+        ]);
+        $customizedOnlyReturnId = (int) \Db::getInstance()->Insert_ID();
+        \Db::getInstance()->insert('order_return_detail', [
+            'id_order_return' => $customizedOnlyReturnId,
+            'id_order_detail' => 1,
+            'id_customization' => 0,
+            'product_quantity' => 1,
+        ]);
+        $this->addCustomizedLine($customizedOnlyReturnId, 2, 9102);
+
+        $customizedLine = [
+            'orderDetailId' => 1,
+            'customizationId' => 9101,
+            'reference' => 'demo_1',
+            'productName' => 'Hummingbird printed t-shirt - Color : White, Size : S',
+            'quantity' => 1,
+            'customization' => true,
+            'customizationFields' => [
+                ['type' => 1, 'value' => 'Text 9101'],
+            ],
+        ];
+        $this->assertSame([$customizedLine, self::productLine(1), self::productLine(2)], $this->listProducts($orderReturnId));
+
+        // The single delete targets the plain line of an order detail: the order detail 2 of the second return only
+        // has a customized line
+        $customizedOnlyLines = $this->listProducts($customizedOnlyReturnId);
+        $this->assertCount(2, $customizedOnlyLines);
+        $this->deleteItem('/order-returns/' . $customizedOnlyReturnId . '/products/2', ['order_return_write'], Response::HTTP_NOT_FOUND);
+        $this->assertSame($customizedOnlyLines, $this->listProducts($customizedOnlyReturnId));
+
+        // The bulk delete removes the customized line only, the plain line of the same order detail stays
+        $this->assertSame([self::productLine(1), self::productLine(2)], $this->bulkDeleteItems(
+            '/order-returns/' . $orderReturnId . '/products/bulk-delete',
+            ['stagedProductRows' => [['orderDetailId' => 1, 'customizationId' => 9101]]],
+            ['order_return_write'],
+            Response::HTTP_OK
+        ));
+        $this->assertSame([self::productLine(1), self::productLine(2)], $this->listProducts($orderReturnId));
+    }
+
+    /**
+     * Adds a customized line (one text field) of an order detail to an order return.
+     */
+    private function addCustomizedLine(int $orderReturnId, int $orderDetailId, int $customizationId): void
+    {
+        \Db::getInstance()->insert('customized_data', [
+            'id_customization' => $customizationId,
+            'type' => 1,
+            'index' => 1,
+            'value' => 'Text ' . $customizationId,
+        ]);
+        \Db::getInstance()->insert('order_return_detail', [
+            'id_order_return' => $orderReturnId,
+            'id_order_detail' => $orderDetailId,
+            'id_customization' => $customizationId,
+            'product_quantity' => 1,
+        ]);
     }
 
     public function testDeleteProductFromOrderReturn(): void
