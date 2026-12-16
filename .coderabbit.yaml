@@ -39,7 +39,7 @@ reviews:
   poem: false
   review_status: false
   review_info: true
-  # Kept: the prompt to fix a finding with an AI agent, with the "Fix comments" finishing touch below
+  # Kept: the prompt to fix a finding with an AI agent, run locally by the author
   enable_prompt_for_ai_agents: true
   path_filters:
     - "!vendor/**"
@@ -89,8 +89,9 @@ reviews:
       enabled: false
     unit_tests:
       enabled: false
+    # Fix comments never runs on a pull request from a fork, which almost every pull request here comes from
     autofix:
-      enabled: true
+      enabled: false
     fix_ci:
       enabled: false
     resolve_merge_conflict:
