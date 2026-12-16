@@ -51,6 +51,11 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommand: GenerateApiClientSecretCommand::class,
             scopes: ['api_client_write'],
             ApiResourceMapping: self::RESOURCE_MAPPING,
+            extraProperties: [
+                // The generated secret is the scalar result of the command, returned by the core from PrestaShop
+                // 9.2.2 (PrestaShop/PrestaShop#41964)
+                'minVersion' => '9.2.2',
+            ],
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/api-clients/{apiClientId}/secrets',

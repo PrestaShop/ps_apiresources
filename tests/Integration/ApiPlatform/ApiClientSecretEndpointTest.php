@@ -37,8 +37,11 @@ class ApiClientSecretEndpointTest extends ApiTestCase
 
     public static function getProtectedEndpoints(): iterable
     {
-        yield 'generate secret endpoint' => ['PUT', '/api-clients/1/secrets'];
         yield 'force secret endpoint' => ['PATCH', '/api-clients/1/secrets'];
+        // The generation returns the scalar result of its command, from core 9.2.2
+        if (self::isVersionAtLeast('9.2.2')) {
+            yield 'generate secret endpoint' => ['PUT', '/api-clients/1/secrets'];
+        }
     }
 
     /**
@@ -138,12 +141,13 @@ class ApiClientSecretEndpointTest extends ApiTestCase
     /**
      * Requires PrestaShop/PrestaShop#41964: GenerateApiClientSecretCommand returns the secret
      * as a scalar, which the core CommandProcessor cannot forward to the API resource without
-     * that fix. This test stays red until the core PR is merged into the target branches.
+     * that fix, merged in 9.2.2: the operation and this test are gated on that version.
      *
      * @depends testForceApiClientSecret
      */
     public function testGenerateApiClientSecret(array $apiClient): void
     {
+        $this->markTestSkippedByMinVersion('9.2.2');
         // The body is empty: the core generates the secret itself
         $response = $this->updateItem(
             '/api-clients/' . $apiClient['apiClientId'] . '/secrets',
