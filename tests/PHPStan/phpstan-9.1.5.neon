@@ -58,3 +58,28 @@ parameters:
             message: "#Class .*Store\\\\Command\\\\(AddStoreCommand|EditStoreCommand) not found.#"
             identifier: class.notFound
             path: ../../src/ApiPlatform/Resources/Store/Store.php
+        # The following Shipment domain classes don't exist yet on 9.1.x
+        -
+            message: "#Class .*CreateShipment.* not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/Order/Shipment.php
+        -
+            message: "#Class .*(AddProductToShipment|GetShipmentProducts) not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/Order/ShipmentProductList.php
+        -
+            message: "#Class .*GetShipmentsForOrderDetail.* not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/Order/OrderDetailShipments.php
+        -
+            message: "#Class .*ListAvailableShipmentsForProduct.* not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/Order/AvailableShipmentsForProduct.php
+        -
+            message: "#Class .*FulfillShipmentCommand.* not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/Shipment/ShipmentFulfillment.php
+        -
+            message: "#Class .*InvalidShipmentTrackingNumberException.* not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/Shipment/ShipmentFulfillment.php
