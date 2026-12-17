@@ -177,6 +177,11 @@ existing deviation is never a precedent.
 - **Plural, lowercase, kebab-case**: `/contacts`, `/attributes/groups`,
   `/tax-rules-groups` — never `/contact`, `/attributeGroups`, or
   `/taxRulesGroups`.
+- **Singleton resources** (no identifier, no collection: settings, a
+  status) keep a singular kebab-case name, the plural would suggest a
+  collection: `/image-settings`, `/search-indexation`. A name the Rector
+  would pluralize is listed in
+  `ApiResourceUriTemplateRector::SINGLETON_DOMAINS`.
 - **Sub-resources** nest under the parent ID:
   `/products/{productId}/combinations`,
   `/categories/{categoryId}/cover`. A segment is singular only for a

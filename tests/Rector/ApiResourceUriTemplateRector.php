@@ -130,6 +130,14 @@ final class ApiResourceUriTemplateRector extends AbstractRector
         'transform-to-customer',
     ];
 
+    /**
+     * Domains exposed as one singleton resource (no identifier, no collection): their first segment
+     * stays singular, the plural would wrongly suggest a collection
+     */
+    private const SINGLETON_DOMAINS = [
+        'search-indexation',
+    ];
+
     public function __construct()
     {
         $this->inflector = InflectorFactory::create()->build();
@@ -356,7 +364,9 @@ CODE_SAMPLE
 
         // Convert domain to kebab-case to match URI format (e.g., "TaxRulesGroup" -> "tax-rules-group")
         $domainKebab = $this->toKebabCase($domain);
-        $expectedFirstSegment = $this->pluralize($domainKebab);
+        $expectedFirstSegment = in_array($domainKebab, self::SINGLETON_DOMAINS, true)
+            ? $domainKebab
+            : $this->pluralize($domainKebab);
 
         // Find the last non-placeholder segment index
         $lastNonPlaceholderIndex = $this->getLastNonPlaceholderIndex($segments);
