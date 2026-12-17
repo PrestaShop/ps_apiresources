@@ -22,15 +22,21 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Category;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\Module\APIResources\Validation\IframeValidationGroupsResolver;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\DefaultLanguage;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\AddCategoryCommand;
+use PrestaShop\PrestaShop\Core\Domain\Category\Command\AddRootCategoryCommand;
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\DeleteCategoryCoverImageCommand;
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\DeleteCategoryThumbnailImageCommand;
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\EditCategoryCommand;
 use PrestaShop\PrestaShop\Core\Domain\Category\Command\SetCategoryIsEnabledCommand;
-use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CategoryConstraintException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotAddCategoryException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotDeleteImageException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotEditCategoryException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CannotUpdateCategoryStatusException;
+use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CategoryException;
 use PrestaShop\PrestaShop\Core\Domain\Category\Exception\CategoryNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Category\Query\GetCategoryForEditing;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSCreate;
@@ -73,6 +79,28 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSQueryMapping: self::QUERY_MAPPING,
             CQRSCommandMapping: self::COMMAND_MAPPING,
         ),
+        new CQRSCreate(
+            uriTemplate: '/categories/roots',
+            validationContext: [IframeValidationGroupsResolver::class, 'create'],
+            CQRSCommand: AddRootCategoryCommand::class,
+            CQRSQuery: GetCategoryForEditing::class,
+            scopes: [
+                'category_write',
+            ],
+            CQRSQueryMapping: self::QUERY_MAPPING,
+            CQRSCommandMapping: self::ADD_ROOT_COMMAND_MAPPING,
+            openapi: new OpenApiOperation(
+                summary: 'Create a root category.',
+                description: 'Creates a category directly under the absolute root category (the one holding the shop '
+                    . 'root categories): no parent is taken from the payload, parentCategoryId is the absolute root '
+                    . 'in the response. Without shopIds, the category is associated with the shops of the request context.',
+            ),
+            extraProperties: [
+                // The shops of the context are used only when the payload has no shopIds (PrestaShop 9.2.0 and later,
+                // the legacy add() associates the context shops on older versions)
+                'defaultValues' => ['shopIds' => '[_context][shopIds]'],
+            ],
+        ),
         new CQRSPartialUpdate(
             uriTemplate: '/categories/{categoryId}/status',
             CQRSCommand: SetCategoryIsEnabledCommand::class,
@@ -101,8 +129,14 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
     ],
     exceptionToStatus: [
-        CategoryConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         CategoryNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // The legacy add(), update() or image deletion failed: a shop-side failure, not the payload
+        CannotAddCategoryException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
+        CannotEditCategoryException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
+        CannotUpdateCategoryStatusException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
+        CannotDeleteImageException::class => Response::HTTP_INTERNAL_SERVER_ERROR,
+        // Base exception thrown directly by the handlers and by CategoryId (id 0); covers its constraint subclass
+        CategoryException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class Category
@@ -193,7 +227,7 @@ class Category
         '[name]' => '[names]',
         '[description]' => '[descriptions]',
         '[additionalDescription]' => '[additionalDescriptions]',
-        '[associatedShopIds]' => '[shopIds]',
+        '[shopAssociationIds]' => '[shopIds]',
         '[metaTitle]' => '[metaTitles]',
         '[metaDescription]' => '[metaDescriptions]',
         '[linkRewrite]' => '[linkRewrites]',
@@ -202,12 +236,27 @@ class Category
 
     public const COMMAND_MAPPING = [
         '[names]' => '[localizedNames]',
-        '[enabled]' => '[isEnabled]',
+        '[enabled]' => '[isActive]',
         '[descriptions]' => '[localizedDescriptions]',
         '[additionalDescriptions]' => '[localizedAdditionalDescriptions]',
         '[shopIds]' => '[associatedShopIds]',
         '[metaTitles]' => '[localizedMetaTitles]',
         '[metaDescriptions]' => '[localizedMetaDescriptions]',
         '[linkRewrites]' => '[localizedLinkRewrites]',
+    ];
+
+    /**
+     * AddRootCategoryCommand takes the localized names and link rewrites as constructor
+     * arguments named "name" and "linkRewrite" (no parent category, unlike AddCategoryCommand).
+     */
+    public const ADD_ROOT_COMMAND_MAPPING = [
+        '[names]' => '[name]',
+        '[linkRewrites]' => '[linkRewrite]',
+        '[enabled]' => '[isActive]',
+        '[descriptions]' => '[localizedDescriptions]',
+        '[additionalDescriptions]' => '[localizedAdditionalDescriptions]',
+        '[shopIds]' => '[associatedShopIds]',
+        '[metaTitles]' => '[localizedMetaTitles]',
+        '[metaDescriptions]' => '[localizedMetaDescriptions]',
     ];
 }
