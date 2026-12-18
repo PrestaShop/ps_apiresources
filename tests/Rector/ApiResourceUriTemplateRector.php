@@ -121,7 +121,15 @@ final class ApiResourceUriTemplateRector extends AbstractRector
         'duplicate',
         'close',
         'send-password-reset-email',
+        'send-cart-by-email',
         'set-tax-rule-group',
+        // Sub-resource segments that name a single value of the parent, not a collection
+        'view',
+        'carrier',
+        'currency',
+        'language',
+        'quantity',
+        'price',
         'set-private-note',
         // A product has at most one default supplier and one stock: the singular form is
         // intentional, the plural would wrongly suggest a collection
