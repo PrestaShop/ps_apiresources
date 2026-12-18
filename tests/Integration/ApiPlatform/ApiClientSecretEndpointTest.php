@@ -40,7 +40,7 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         yield 'force secret endpoint' => ['PATCH', '/api-clients/1/secrets'];
         // The generation returns the scalar result of its command, from core 9.2.2
         if (self::isVersionAtLeast('9.2.2')) {
-            yield 'generate secret endpoint' => ['PUT', '/api-clients/1/secrets'];
+            yield 'generate secret endpoint' => ['POST', '/api-clients/1/secrets'];
         }
     }
 
@@ -172,11 +172,12 @@ class ApiClientSecretEndpointTest extends ApiTestCase
     {
         $this->markTestSkippedByMinVersion('9.2.2');
         // The body is empty: the core generates the secret itself
-        $response = $this->updateItem(
+        // Each call generates and saves a new secret: not idempotent, hence a POST
+        $response = $this->createItem(
             '/api-clients/' . $apiClient['apiClientId'] . '/secrets',
             [],
             ['api_client_write'],
-            Response::HTTP_OK
+            Response::HTTP_CREATED
         );
 
         // This is the caller's only chance to read the generated secret, so the operation
@@ -201,7 +202,7 @@ class ApiClientSecretEndpointTest extends ApiTestCase
     {
         $this->markTestSkippedByMinVersion('9.2.2');
 
-        $this->updateItem(
+        $this->createItem(
             '/api-clients/999999/secrets',
             [],
             ['api_client_write'],

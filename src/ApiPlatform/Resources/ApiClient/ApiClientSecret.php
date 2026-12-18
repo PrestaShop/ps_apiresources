@@ -28,8 +28,8 @@ use PrestaShop\PrestaShop\Core\Domain\ApiClient\Command\ForceApiClientSecretComm
 use PrestaShop\PrestaShop\Core\Domain\ApiClient\Command\GenerateApiClientSecretCommand;
 use PrestaShop\PrestaShop\Core\Domain\ApiClient\Exception\ApiClientConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\ApiClient\Exception\ApiClientNotFoundException;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSCreate;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
-use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -37,13 +37,13 @@ use Symfony\Component\Validator\Constraints as Assert;
  * The secret of an API client, which both operations below share the URI of.
  *
  * The secret is stored hashed, so there is no read side: it can only ever be known at the
- * moment it is set. That is why the PUT (which lets the core generate a random secret) is
+ * moment it is set. That is why the POST (which lets the core generate a random secret) is
  * the only operation returning content — it is the caller's single chance to read it. The
  * PATCH sets a secret the caller already knows, so it answers an empty 204.
  */
 #[ApiResource(
     operations: [
-        new CQRSUpdate(
+        new CQRSCreate(
             uriTemplate: '/api-clients/{apiClientId}/secrets',
             requirements: ['apiClientId' => '\d+'],
             read: false,
@@ -78,7 +78,7 @@ class ApiClientSecret
     public int $apiClientId;
 
     /**
-     * Required by the PATCH, ignored by the PUT which generates it. The length bounds are the
+     * Required by the PATCH, ignored by the POST which generates it. The length bounds are the
      * ones of the core value object (ApiClientSecret::MIN_SIZE / MAX_SIZE), checked here so that
      * the violation is reported on the field without echoing the secret sent. The core counts
      * bytes (strlen()), so does this constraint.
