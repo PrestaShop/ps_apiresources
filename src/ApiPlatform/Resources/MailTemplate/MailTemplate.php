@@ -54,7 +54,6 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSPartialUpdate(
             uriTemplate: '/mail-templates/{templateName}',
             requirements: ['templateName' => '[a-zA-Z0-9_-]+'],
-            read: false,
             extraProperties: [
                 'minVersion' => '9.2.0',
             ],
