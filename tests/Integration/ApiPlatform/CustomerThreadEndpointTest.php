@@ -64,8 +64,8 @@ class CustomerThreadEndpointTest extends ApiTestCase
         yield 'get details endpoint' => ['GET', '/customer-threads/1/details'];
         yield 'set-status endpoint' => ['PUT', '/customer-threads/1/set-status'];
         yield 'reply endpoint' => ['PUT', '/customer-threads/1/messages'];
-        // The forward is only exposed from 9.3.0, older cores answer 404
-        if (self::isVersionAtLeast('9.3.0')) {
+        // The forward is only exposed from 9.2.3, older cores answer 404
+        if (self::isVersionAtLeast('9.2.3')) {
             yield 'forward endpoint' => ['POST', '/customer-threads/1/forwards'];
         }
         yield 'delete endpoint' => ['DELETE', '/customer-threads/1'];
@@ -243,17 +243,41 @@ class CustomerThreadEndpointTest extends ApiTestCase
     }
 
     /**
+     * Requires PrestaShop/PrestaShop#43302 (9.2.2): the older cores ignore the employee id of the
+     * command and attribute the reply to the context employee.
+     */
+    public function testReplyWithUnknownEmployeeIsRejected(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        $customerThreadId = $this->seedCustomerThread();
+
+        $this->updateItem(
+            '/customer-threads/' . $customerThreadId . '/messages',
+            [
+                'replyMessage' => 'A reply from an employee who does not exist.',
+                'employeeId' => 999999,
+            ],
+            ['customer_service_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+
+        // Nothing was saved
+        $this->assertCount(1, $this->getDetails($customerThreadId)['messages']);
+    }
+
+    /**
      * Forwarding builds its email from the last message of the thread, so it needs a thread
      * that has already been replied to — which the reply endpoint above provides.
      *
-     * Requires PrestaShop/PrestaShop#42047 (develop, 9.3.0): ForwardCustomerThreadCommand::__construct()
+     * Requires PrestaShop/PrestaShop#42047 (9.2.x, 9.2.3): ForwardCustomerThreadCommand::__construct()
      * is private on the older cores, so the serializer cannot build the command.
      *
      * @depends testReplyToCustomerThread
      */
     public function testForwardCustomerThread(int $customerThreadId): void
     {
-        $this->markTestSkippedByMinVersion('9.3.0');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $this->createItem(
             '/customer-threads/' . $customerThreadId . '/forwards',
