@@ -33,6 +33,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSGet(
             uriTemplate: '/products/{productId}/combination-ids',
+            requirements: ['productId' => '\d+'],
             CQRSQuery: GetCombinationIds::class,
             scopes: [
                 'product_read',

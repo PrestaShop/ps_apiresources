@@ -37,6 +37,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSPartialUpdate(
             uriTemplate: '/addresses/carts/{cartId}',
+            requirements: ['cartId' => '\d+'],
             CQRSCommand: EditCartAddressCommand::class,
             CQRSQuery: GetCustomerAddressForEditing::class,
             scopes: [

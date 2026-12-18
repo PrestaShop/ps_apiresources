@@ -45,6 +45,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/categories/{categoryId}',
+            requirements: ['categoryId' => '\d+'],
             CQRSQuery: GetCategoryForEditing::class,
             scopes: [
                 'category_read',
@@ -64,6 +65,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/categories/{categoryId}',
+            requirements: ['categoryId' => '\d+'],
             validationContext: [IframeValidationGroupsResolver::class, 'update'],
             CQRSCommand: EditCategoryCommand::class,
             CQRSQuery: GetCategoryForEditing::class,
@@ -75,6 +77,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/categories/{categoryId}/status',
+            requirements: ['categoryId' => '\d+'],
             CQRSCommand: SetCategoryIsEnabledCommand::class,
             CQRSQuery: GetCategoryForEditing::class,
             scopes: [
@@ -87,6 +90,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/categories/{categoryId}/cover',
+            requirements: ['categoryId' => '\d+'],
             CQRSCommand: DeleteCategoryCoverImageCommand::class,
             scopes: [
                 'category_write',
@@ -94,6 +98,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/categories/{categoryId}/thumbnail',
+            requirements: ['categoryId' => '\d+'],
             CQRSCommand: DeleteCategoryThumbnailImageCommand::class,
             scopes: [
                 'category_write',

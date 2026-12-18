@@ -29,6 +29,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
     operations: [
         new PaginatedList(
             uriTemplate: '/attributes/groups/{attributeGroupId}/attributes',
+            requirements: ['attributeGroupId' => '\d+'],
             scopes: [
                 'attribute_read',
             ],

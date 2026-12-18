@@ -47,6 +47,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/customers/groups/{customerGroupId}',
+            requirements: ['customerGroupId' => '\d+'],
             CQRSQuery: GetCustomerGroupForEditing::class,
             scopes: [
                 'customer_group_read',
@@ -74,6 +75,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/customers/groups/{customerGroupId}',
+            requirements: ['customerGroupId' => '\d+'],
             read: false,
             CQRSCommand: EditCustomerGroupCommand::class,
             CQRSQuery: GetCustomerGroupForEditing::class,
@@ -88,6 +90,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/customers/groups/{customerGroupId}',
+            requirements: ['customerGroupId' => '\d+'],
             CQRSCommand: DeleteCustomerGroupCommand::class,
             scopes: [
                 'customer_group_write',

@@ -37,6 +37,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSPartialUpdate(
             uriTemplate: '/addresses/orders/{orderId}',
+            requirements: ['orderId' => '\d+'],
             CQRSCommand: EditOrderAddressCommand::class,
             CQRSQuery: GetCustomerAddressForEditing::class,
             scopes: [

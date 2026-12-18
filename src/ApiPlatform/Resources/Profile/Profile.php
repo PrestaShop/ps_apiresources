@@ -53,6 +53,7 @@ use Symfony\Component\HttpFoundation\Response;
         ),
         new CQRSDelete(
             uriTemplate: '/profiles/{profileId}',
+            requirements: ['profileId' => '\d+'],
             CQRSCommand: DeleteProfileCommand::class,
             scopes: ['profile_write'],
         ),

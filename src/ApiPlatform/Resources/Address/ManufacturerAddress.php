@@ -38,6 +38,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/addresses/manufacturers/{addressId}',
+            requirements: ['addressId' => '\d+'],
             CQRSQuery: GetManufacturerAddressForEditing::class,
             scopes: [
                 'address_read',
@@ -57,6 +58,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/addresses/manufacturers/{addressId}',
+            requirements: ['addressId' => '\d+'],
             CQRSCommand: EditManufacturerAddressCommand::class,
             CQRSQuery: GetManufacturerAddressForEditing::class,
             scopes: [

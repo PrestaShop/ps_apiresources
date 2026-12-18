@@ -32,6 +32,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSDelete(
             uriTemplate: '/categories/{categoryId}/{mode}',
+            requirements: ['categoryId' => '\d+'],
             CQRSCommand: DeleteCategoryCommand::class,
             scopes: ['category_write'],
             openapiContext: [

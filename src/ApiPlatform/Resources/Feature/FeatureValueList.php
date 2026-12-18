@@ -30,6 +30,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
     operations: [
         new PaginatedList(
             uriTemplate: '/features/{featureId}/values',
+            requirements: ['featureId' => '\d+'],
             scopes: [
                 'feature_value_read',
             ],

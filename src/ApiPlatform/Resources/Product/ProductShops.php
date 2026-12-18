@@ -34,6 +34,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSPartialUpdate(
             uriTemplate: '/products/{productId}/shops',
+            requirements: ['productId' => '\d+'],
             CQRSCommand: SetProductShopsCommand::class,
             CQRSQuery: GetProductForEditing::class,
             scopes: [
