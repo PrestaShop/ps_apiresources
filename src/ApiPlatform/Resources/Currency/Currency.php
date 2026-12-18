@@ -60,7 +60,6 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSDelete(
             uriTemplate: '/currencies/{currencyId}',
             requirements: ['currencyId' => '\d+'],
-            output: false,
             CQRSCommand: DeleteCurrencyCommand::class,
             scopes: ['currency_write'],
         ),
@@ -74,7 +73,6 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSPartialUpdate(
             uriTemplate: '/currencies/{currencyId}',
             requirements: ['currencyId' => '\d+'],
-            read: false,
             validationContext: ['groups' => ['Default', 'Update', 'UpdateOfficial']],
             CQRSCommand: EditCurrencyCommand::class,
             CQRSCommandMapping: self::COMMAND_MAPPING,
@@ -85,7 +83,9 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Update a currency.',
                 description: 'Partial update of an official currency. enabled is required: the core applies it on '
                     . 'every edit and would otherwise disable the currency. The ISO code of an official currency '
-                    . 'cannot be changed (422).',
+                    . 'cannot be changed (422). A localized field that is sent (names, symbols, transformations) '
+                    . 'replaces all its languages: a language left out goes back to its CLDR default, so send '
+                    . 'every language to keep.',
             ),
         ),
         new CQRSUpdate(
@@ -121,7 +121,6 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSPartialUpdate(
             uriTemplate: '/currencies/unofficials/{currencyId}',
             requirements: ['currencyId' => '\d+'],
-            read: false,
             validationContext: ['groups' => ['Default', 'Update']],
             CQRSCommand: EditUnofficialCurrencyCommand::class,
             CQRSCommandMapping: self::COMMAND_MAPPING,
@@ -131,7 +130,9 @@ use Symfony\Component\Validator\Constraints as Assert;
             openapi: new OpenApiOperation(
                 summary: 'Update an unofficial currency.',
                 description: 'Partial update of an unofficial currency, including its ISO code. enabled is required: '
-                    . 'the core applies it on every edit and would otherwise disable the currency.',
+                    . 'the core applies it on every edit and would otherwise disable the currency. A localized field '
+                    . 'that is sent (names, symbols, transformations) replaces all its languages: a language left out '
+                    . 'goes back to its default (the ISO code for a name or a symbol), so send every language to keep.',
             ),
         ),
     ],
@@ -155,8 +156,7 @@ class Currency
     public string $isoCode;
 
     #[ApiProperty(openapiContext: [
-        'description' => 'Exchange rate against the default currency of the shop, sent as a JSON number: a numeric '
-            . 'string answers 400.',
+        'description' => 'Exchange rate against the default currency of the shop, sent as a JSON number.',
         'example' => 1.5,
     ])]
     #[Assert\NotNull(groups: ['Create'])]
@@ -184,7 +184,13 @@ class Currency
     /**
      * @var int[]
      */
-    #[ApiProperty(openapiContext: ['example' => [1, 3]])]
+    #[ApiProperty(openapiContext: [
+        'description' => 'Shops associated with the currency. On update, omitting it keeps the current shops. The '
+            . 'existence of the shops is not checked.',
+        'example' => [1, 3],
+    ])]
+    #[Assert\NotBlank(allowNull: true)]
+    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
     public array $shopIds;
 
     // AddCurrencyCommand / EditCurrencyCommand use isEnabled + localized* field names

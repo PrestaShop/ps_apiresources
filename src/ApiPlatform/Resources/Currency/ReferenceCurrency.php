@@ -26,6 +26,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Parameters;
 use ApiPlatform\Metadata\QueryParameter;
+use PrestaShop\PrestaShop\Core\Domain\Currency\Exception\CurrencyConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Currency\Exception\CurrencyNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Currency\Query\GetReferenceCurrency;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
@@ -51,6 +52,8 @@ use Symfony\Component\HttpFoundation\Response;
     ],
     exceptionToStatus: [
         CurrencyNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // Raised by the AlphaIsoCode value object of the query for a malformed isoCode
+        CurrencyConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class ReferenceCurrency

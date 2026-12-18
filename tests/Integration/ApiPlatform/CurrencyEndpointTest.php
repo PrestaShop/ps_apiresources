@@ -57,14 +57,20 @@ class CurrencyEndpointTest extends ApiTestCase
     private array $lastCreatedCurrency = [];
 
     /**
-     * Pins the whole CAD currency created by testAddCurrency. The localized fields hold one entry per
-     * installed language (en-US and the fr-FR of ApiTestCase): their key set is checked and en-US is pinned.
+     * The CLDR names of the CAD currency created by testAddCurrency, before any edit.
      */
-    private function assertCadCurrency(int $currencyId, array $actual, array $overrides = []): void
+    private static array $cadCldrNames = [];
+
+    /**
+     * Pins the whole CAD currency created by testAddCurrency. Its localized fields are filled from the CLDR
+     * data of each installed language (en-US and the fr-FR of ApiTestCase): their key set is checked and
+     * en-US is pinned. Both languages are written and pinned by testEditCurrency.
+     */
+    private function assertCadCurrency(int $currencyId, array $actual): void
     {
         $localizedFields = ['names', 'symbols', 'transformations'];
         $this->assertEquals(
-            $overrides + [
+            [
                 'currencyId' => $currencyId,
                 'isoCode' => 'CAD',
                 'exchangeRate' => 1.3,
@@ -109,6 +115,10 @@ class CurrencyEndpointTest extends ApiTestCase
             'isoCode' => $isoCode,
             'exchangeRate' => 1.5,
             'enabled' => true,
+            'precision' => 3,
+            'names' => ['en-US' => $isoCode . ' coin', 'fr-FR' => 'Pièce ' . $isoCode],
+            'symbols' => ['en-US' => $isoCode . '$', 'fr-FR' => $isoCode . ' FR'],
+            'shopIds' => [1],
         ], ['currency_write']);
     }
 
@@ -117,8 +127,10 @@ class CurrencyEndpointTest extends ApiTestCase
         // CAD is a valid ISO currency that is not the default one in the fixtures
         $currencyId = $this->createCurrency('CAD');
 
-        // The create replays GetCurrencyForEditing and answers the full resource
+        // The create replays GetCurrencyForEditing and answers the full resource. No shopIds is sent,
+        // so the currency is associated with the shop of the context.
         $this->assertCadCurrency($currencyId, $this->lastCreatedCurrency);
+        self::$cadCldrNames = $this->lastCreatedCurrency['names'];
 
         return $currencyId;
     }
@@ -138,21 +150,63 @@ class CurrencyEndpointTest extends ApiTestCase
      */
     public function testEditCurrency(int $currencyId): int
     {
+        $before = $this->getItem('/currencies/' . $currencyId, ['currency_read']);
+
         $updated = $this->partialUpdateItem('/currencies/' . $currencyId, [
             'exchangeRate' => 2.5,
             'enabled' => true,
+            'names' => ['en-US' => 'Canadian dollar EN', 'fr-FR' => 'Dollar canadien FR'],
+            'symbols' => ['en-US' => 'CA$', 'fr-FR' => '$CA'],
         ], ['currency_write']);
 
-        $this->assertCadCurrency($currencyId, $updated, ['exchangeRate' => 2.5]);
+        $this->assertEquals(
+            [
+                'exchangeRate' => 2.5,
+                'names' => ['en-US' => 'Canadian dollar EN', 'fr-FR' => 'Dollar canadien FR'],
+                'symbols' => ['en-US' => 'CA$', 'fr-FR' => '$CA'],
+            ] + $before,
+            $updated
+        );
         $this->assertEquals($updated, $this->getItem('/currencies/' . $currencyId, ['currency_read']));
 
         return $currencyId;
     }
 
     /**
-     * The core applies isEnabled() on every edit, so a PATCH without it would disable the currency.
+     * A localized field that is sent replaces all its languages: the core sets the whole map, then
+     * fills the languages left out from the CLDR data, so the custom fr-FR name is lost. The symbols,
+     * not sent, keep both custom values. The PATCH description says so.
      *
      * @depends testEditCurrency
+     */
+    public function testEditCurrencyWithOneLanguageResetsTheOthers(int $currencyId): int
+    {
+        $before = $this->getItem('/currencies/' . $currencyId, ['currency_read']);
+        $this->assertSame('Dollar canadien FR', $before['names']['fr-FR']);
+
+        $updated = $this->partialUpdateItem('/currencies/' . $currencyId, [
+            'names' => ['en-US' => 'Canadian dollar EN edited'],
+            'enabled' => true,
+        ], ['currency_write']);
+
+        $this->assertEquals(
+            ['names' => ['en-US' => 'Canadian dollar EN edited', 'fr-FR' => self::$cadCldrNames['fr-FR']]] + $before,
+            $updated
+        );
+        $this->assertEquals($updated, $this->getItem('/currencies/' . $currencyId, ['currency_read']));
+
+        return $currencyId;
+    }
+
+    public function testEditUnknownCurrencyReturnsNotFound(): void
+    {
+        $this->partialUpdateItem('/currencies/999999', ['enabled' => true], ['currency_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * The core applies isEnabled() on every edit, so a PATCH without it would disable the currency.
+     *
+     * @depends testEditCurrencyWithOneLanguageResetsTheOthers
      */
     public function testEditCurrencyRequiresEnabled(int $currencyId): int
     {
@@ -221,10 +275,30 @@ class CurrencyEndpointTest extends ApiTestCase
      */
     public function testDeleteCurrency(int $currencyId): void
     {
-        // Currencies are soft-deleted (the record is kept, flagged deleted), so we only
-        // assert the command succeeds with a 204.
+        // A live currency cannot be created twice
+        $this->createItem('/currencies', [
+            'isoCode' => 'CAD',
+            'exchangeRate' => 1.3,
+            'enabled' => true,
+        ], ['currency_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
         $return = $this->deleteItem('/currencies/' . $currencyId, ['currency_write']);
         $this->assertNull($return);
+
+        $this->assertCurrencyIsDeleted($currencyId, 'CAD');
+
+        $this->deleteItem('/currencies/999999', ['currency_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * Currencies are soft-deleted, and GetCurrencyForEditingHandler ignores the deleted flag, so a GET
+     * still answers 200 with the deleted currency (core bug, the read back should be a 404). The flag
+     * is observed through the create instead: the core refuses an ISO code held by a live currency,
+     * and reuses the row of a deleted one, so the create answers the same id.
+     */
+    private function assertCurrencyIsDeleted(int $currencyId, string $isoCode): void
+    {
+        $this->assertSame($currencyId, $this->createCurrency($isoCode));
     }
 
     public function testBulkToggleAndDeleteCurrencies(): void
@@ -250,10 +324,35 @@ class CurrencyEndpointTest extends ApiTestCase
         $this->assertTrue($this->getItem('/currencies/' . $firstId, ['currency_read'])['enabled']);
         $this->assertTrue($this->getItem('/currencies/' . $secondId, ['currency_read'])['enabled']);
 
-        // Bulk delete (soft delete, so we only assert the command succeeds)
         $this->bulkDeleteItems('/currencies/bulk-delete', [
             'currencyIds' => [$firstId, $secondId],
         ], ['currency_write'], Response::HTTP_NO_CONTENT);
+        $this->assertCurrencyIsDeleted($firstId, 'AUD');
+        $this->assertCurrencyIsDeleted($secondId, 'NZD');
+    }
+
+    /**
+     * The bulk handlers process every valid id before they throw for the ones they could not process,
+     * so a batch answering 422 has still changed the valid currencies.
+     */
+    public function testBulkActionsProcessTheValidIdsOfAFailedBatch(): void
+    {
+        $currencyId = $this->createItem('/currencies', [
+            'isoCode' => 'SEK',
+            'exchangeRate' => 1.3,
+            'enabled' => false,
+        ], ['currency_write'])['currencyId'];
+
+        $this->partialUpdateItem('/currencies/bulk-update-status', [
+            'currencyIds' => [$currencyId, 999999],
+            'enabled' => true,
+        ], ['currency_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertTrue($this->getItem('/currencies/' . $currencyId, ['currency_read'])['enabled']);
+
+        $this->bulkDeleteItems('/currencies/bulk-delete', [
+            'currencyIds' => [$currencyId, 999999],
+        ], ['currency_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertCurrencyIsDeleted($currencyId, 'SEK');
     }
 
     /**
@@ -314,6 +413,34 @@ class CurrencyEndpointTest extends ApiTestCase
         ], $response);
     }
 
+    /**
+     * The handlers cast each shop id with intval(): "2abc" would associate shop 2. An unknown shop is
+     * not checked by the core (AbstractObjectModelHandler::associateWithShops()), so it cannot answer 404.
+     */
+    public function testInvalidShopIds(): void
+    {
+        $cases = [
+            [['2abc'], 'shopIds[0]', 'This value should be of type integer.'],
+            [[0], 'shopIds[0]', 'This value should be positive.'],
+            [[], 'shopIds', 'This value should not be blank.'],
+        ];
+        foreach ($cases as [$shopIds, $propertyPath, $message]) {
+            $response = $this->createItem('/currencies', [
+                'isoCode' => 'CHF',
+                'exchangeRate' => 1.0,
+                'enabled' => true,
+                'shopIds' => $shopIds,
+            ], ['currency_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            $this->assertValidationErrors([['propertyPath' => $propertyPath, 'message' => $message]], $response);
+
+            $response = $this->partialUpdateItem('/currencies/1', [
+                'enabled' => true,
+                'shopIds' => $shopIds,
+            ], ['currency_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            $this->assertValidationErrors([['propertyPath' => $propertyPath, 'message' => $message]], $response);
+        }
+    }
+
     public function testInvalidUnofficialCurrency(): void
     {
         $response = $this->createItem('/currencies/unofficials', [
@@ -334,7 +461,7 @@ class CurrencyEndpointTest extends ApiTestCase
 
     /**
      * The create response is all this test can assert, and the reason is a core bug worth
-     * spelling out.
+     * spelling out. The shopIds sent are kept.
      *
      * An unofficial currency has no numeric ISO code — that is what makes it unofficial — so
      * its numeric_iso_code column is NULL. CurrencyContextListener reads currencyId off the
@@ -352,10 +479,22 @@ class CurrencyEndpointTest extends ApiTestCase
         // ABC is not a real ISO code, which is the point of an unofficial currency
         $currency = $this->createUnofficialCurrency('ABC');
 
-        $this->assertSame('ABC', strtoupper((string) $currency['isoCode']));
-        $this->assertTrue($currency['unofficial']);
-        $this->assertTrue($currency['enabled']);
-        $this->assertArrayHasKey('currencyId', $currency);
+        $this->assertIsInt($currency['currencyId']);
+        $this->assertEquals(
+            [
+                'currencyId' => $currency['currencyId'],
+                'isoCode' => 'ABC',
+                'exchangeRate' => 1.5,
+                'enabled' => true,
+                'precision' => 3,
+                'names' => ['en-US' => 'ABC coin', 'fr-FR' => 'Pièce ABC'],
+                'symbols' => ['en-US' => 'ABC$', 'fr-FR' => 'ABC FR'],
+                'transformations' => ['en-US' => '', 'fr-FR' => ''],
+                'unofficial' => true,
+                'shopIds' => [1],
+            ],
+            $currency
+        );
     }
 
     public function testEditUnofficialCurrency(): void

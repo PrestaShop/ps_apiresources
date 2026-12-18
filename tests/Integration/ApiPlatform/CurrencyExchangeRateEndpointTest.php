@@ -22,6 +22,8 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Response;
+
 class CurrencyExchangeRateEndpointTest extends ApiTestCase
 {
     public static function setUpBeforeClass(): void
@@ -40,11 +42,23 @@ class CurrencyExchangeRateEndpointTest extends ApiTestCase
     {
         $result = $this->getItem('/currencies/exchange-rates?isoCode=USD', ['currency_read']);
 
-        // The response carries the rate and nothing else
-        $this->assertEquals(['isoCode', 'exchangeRate'], array_keys($result));
-        $this->assertSame('USD', $result['isoCode']);
-        // Post-normalization, DecimalNumber-typed props serialize as string.
-        $this->assertTrue(is_string($result['exchangeRate']) || is_numeric($result['exchangeRate']));
+        // The rate comes from the remote feed, so its value cannot be pinned: DecimalNumberNormalizer
+        // makes it a JSON number, checked before it is copied into the expected payload.
+        $this->assertTrue(is_int($result['exchangeRate']) || is_float($result['exchangeRate']));
+        $this->assertGreaterThan(0, $result['exchangeRate']);
+        $this->assertEquals(
+            [
+                'isoCode' => 'USD',
+                'exchangeRate' => $result['exchangeRate'],
+            ],
+            $result
+        );
+    }
+
+    public function testGetExchangeRateWithInvalidIsoCode(): void
+    {
+        // AlphaIsoCode only accepts letters, the query refuses it before any call to the feed
+        $this->getItem('/currencies/exchange-rates?isoCode=123', ['currency_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     /*

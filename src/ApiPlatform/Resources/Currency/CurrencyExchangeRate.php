@@ -29,6 +29,7 @@ use ApiPlatform\Metadata\QueryParameter;
 use PrestaShop\Decimal\DecimalNumber;
 use PrestaShop\PrestaShop\Core\Domain\Currency\Command\RefreshExchangeRatesCommand;
 use PrestaShop\PrestaShop\Core\Domain\Currency\Exception\CannotRefreshExchangeRatesException;
+use PrestaShop\PrestaShop\Core\Domain\Currency\Exception\CurrencyConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Currency\Exception\ExchangeRateNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Currency\Query\GetCurrencyExchangeRate;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
@@ -77,6 +78,8 @@ use Symfony\Component\HttpFoundation\Response;
     exceptionToStatus: [
         ExchangeRateNotFoundException::class => Response::HTTP_NOT_FOUND,
         CannotRefreshExchangeRatesException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
+        // Raised by the AlphaIsoCode value object of the query for a malformed isoCode
+        CurrencyConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class CurrencyExchangeRate

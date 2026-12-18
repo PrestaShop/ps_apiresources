@@ -62,6 +62,12 @@ class ReferenceCurrencyEndpointTest extends ApiTestCase
         );
     }
 
+    public function testGetReferenceCurrencyWithInvalidIsoCode(): void
+    {
+        // AlphaIsoCode only accepts letters
+        $this->getItem('/currencies/references?isoCode=123', ['currency_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
     public function testGetUnknownReferenceCurrencyReturnsNotFound(): void
     {
         $this->requestApi(

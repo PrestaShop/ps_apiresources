@@ -74,7 +74,9 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
     ],
     exceptionToStatus: [
-        // Raised once for the whole batch, listing the ids that failed (unknown, default currency...)
+        // Raised once for the whole batch, after the other ids are processed. The core exception holds the
+        // failed ids (unknown, default currency...) but the 422 does not list them: that needs the core
+        // handlers to extend AbstractBulkCommandHandler, which answers 207 with the details.
         BulkDeleteCurrenciesException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         BulkToggleCurrenciesException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         // Raised by the CurrencyId value object of each listed id
