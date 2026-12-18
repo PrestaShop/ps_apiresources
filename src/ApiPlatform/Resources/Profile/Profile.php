@@ -24,15 +24,23 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Profile;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\DefaultLanguage;
+use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
 use PrestaShop\PrestaShop\Core\Domain\Profile\Command\AddProfileCommand;
 use PrestaShop\PrestaShop\Core\Domain\Profile\Command\DeleteProfileCommand;
+use PrestaShop\PrestaShop\Core\Domain\Profile\Command\EditProfileCommand;
+use PrestaShop\PrestaShop\Core\Domain\Profile\Exception\ProfileException;
 use PrestaShop\PrestaShop\Core\Domain\Profile\Exception\ProfileNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\Profile\ProfileSettings;
 use PrestaShop\PrestaShop\Core\Domain\Profile\Query\GetProfileForEditing;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSCreate;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSDelete;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
 use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     operations: [
@@ -45,20 +53,40 @@ use Symfony\Component\HttpFoundation\Response;
         ),
         new CQRSCreate(
             uriTemplate: '/profiles',
+            validationContext: ['groups' => ['Default', 'Create']],
             CQRSCommand: AddProfileCommand::class,
             CQRSQuery: GetProfileForEditing::class,
             scopes: ['profile_write'],
             CQRSQueryMapping: self::QUERY_MAPPING,
             CQRSCommandMapping: self::COMMAND_MAPPING,
         ),
+        new CQRSPartialUpdate(
+            uriTemplate: '/profiles/{profileId}',
+            requirements: ['profileId' => '\d+'],
+            validationContext: ['groups' => ['Default', 'Update']],
+            CQRSCommand: EditProfileCommand::class,
+            CQRSQuery: GetProfileForEditing::class,
+            scopes: ['profile_write'],
+            CQRSQueryMapping: self::QUERY_MAPPING,
+            CQRSCommandMapping: self::COMMAND_MAPPING,
+            openapi: new OpenApiOperation(
+                summary: 'Update a profile.',
+                description: 'Replaces the names of the profile, and returns it. names is required and must carry the '
+                    . 'default language: the core replaces every language, a language not sent takes the name sent for '
+                    . 'the default language.',
+            ),
+        ),
         new CQRSDelete(
             uriTemplate: '/profiles/{profileId}',
+            requirements: ['profileId' => '\d+'],
             CQRSCommand: DeleteProfileCommand::class,
             scopes: ['profile_write'],
         ),
     ],
     exceptionToStatus: [
         ProfileNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // Also the SuperAdmin profile or a profile assigned to an employee on delete
+        ProfileException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class Profile
@@ -66,7 +94,21 @@ class Profile
     #[ApiProperty(identifier: true)]
     public int $profileId;
 
+    /**
+     * EditProfileHandler replaces the whole name array: EditProfileCommand requires it (NotNull on Update, a 422 instead
+     * of the 400 of a missing constructor argument), a language not sent takes the name of the default language, and an
+     * update without the default language passes DefaultLanguage and is refused by the handler (ProfileException, 422).
+     */
     #[LocalizedValue]
+    #[DefaultLanguage(groups: ['Create'], fieldName: 'names')]
+    #[DefaultLanguage(groups: ['Update'], fieldName: 'names', allowNull: true)]
+    #[Assert\NotNull(groups: ['Update'])]
+    #[Assert\All(constraints: [
+        new TypedRegex([
+            'type' => TypedRegex::TYPE_GENERIC_NAME,
+        ]),
+        new Assert\Length(max: ProfileSettings::NAME_MAX_LENGTH),
+    ])]
     public array $names;
 
     protected const QUERY_MAPPING = [
