@@ -25,16 +25,17 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Language;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Domain\Language\Command\BulkToggleLanguagesStatusCommand;
 use PrestaShop\PrestaShop\Core\Domain\Language\Exception\LanguageException;
 use PrestaShop\PrestaShop\Core\Domain\Language\Exception\LanguageNotFoundException;
-use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     operations: [
-        new CQRSUpdate(
+        new CQRSPartialUpdate(
             uriTemplate: '/languages/bulk-update-status',
             // No output, 204 code
             output: false,
@@ -47,6 +48,13 @@ use Symfony\Component\Validator\Constraints as Assert;
             extraProperties: [
                 'minVersion' => '9.3.0',
             ],
+            openapi: new OpenApiOperation(
+                summary: 'Enable or disable several languages.',
+                description: 'Sets the status of the listed languages, in the order of the list. The core handler '
+                    . 'stops at the first language it cannot update (unknown: 404; the default language cannot be '
+                    . 'disabled: 422): the languages before it are updated, the ones after it are not, and the '
+                    . 'response reports that first failure only.',
+            ),
         ),
     ],
     exceptionToStatus: [
@@ -61,7 +69,10 @@ class BulkUpdateStatusLanguages
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank]
+    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
     public array $languageIds;
 
+    #[ApiProperty(openapiContext: ['description' => 'Status to set on every listed language.'])]
+    #[Assert\NotNull]
     public bool $enabled;
 }

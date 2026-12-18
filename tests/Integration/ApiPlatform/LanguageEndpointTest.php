@@ -68,9 +68,8 @@ class LanguageEndpointTest extends ApiTestCase
         yield 'create endpoint' => ['POST', '/languages', 'multipart/form-data'];
         yield 'update with images endpoint' => ['POST', '/languages/1', 'multipart/form-data'];
         yield 'update endpoint' => ['PATCH', '/languages/1'];
-        yield 'set status endpoint' => ['PATCH', '/languages/1/set-status'];
         yield 'delete endpoint' => ['DELETE', '/languages/1'];
-        yield 'bulk update status endpoint' => ['PUT', '/languages/bulk-update-status'];
+        yield 'bulk update status endpoint' => ['PATCH', '/languages/bulk-update-status'];
         yield 'bulk delete endpoint' => ['DELETE', '/languages/bulk-delete'];
     }
 
@@ -260,21 +259,22 @@ class LanguageEndpointTest extends ApiTestCase
     /**
      * @depends testUpdateLanguageWithImages
      */
-    public function testSetStatus(int $languageId): int
+    public function testUpdateStatus(int $languageId): int
     {
+        // The status is changed through the PATCH of the language
         $expected = $this->getExpectedLanguage($languageId, 'nl', 'nl-nl', 'nl-NL', [
             'name' => 'Updated without images',
             'shortDateFormat' => 'd-m-Y',
             'fullDateFormat' => 'd-m-Y H:i:s',
             'enabled' => false,
         ]);
-        $this->assertEquals($expected, $this->partialUpdateItem('/languages/' . $languageId . '/set-status', [
+        $this->assertEquals($expected, $this->partialUpdateItem('/languages/' . $languageId, [
             'enabled' => false,
         ], ['language_write']));
         $this->assertEquals($expected, $this->getLanguage($languageId));
 
         $expected['enabled'] = true;
-        $this->assertEquals($expected, $this->partialUpdateItem('/languages/' . $languageId . '/set-status', [
+        $this->assertEquals($expected, $this->partialUpdateItem('/languages/' . $languageId, [
             'enabled' => true,
         ], ['language_write']));
         $this->assertEquals($expected, $this->getLanguage($languageId));
@@ -282,8 +282,25 @@ class LanguageEndpointTest extends ApiTestCase
         return $languageId;
     }
 
+    public function testDisableDefaultLanguage(): void
+    {
+        $defaultLanguageId = (int) \Configuration::get('PS_LANG_DEFAULT');
+        $defaultLanguage = $this->getLanguage($defaultLanguageId);
+        $this->assertTrue($defaultLanguage['enabled']);
+
+        // CannotDisableDefaultLanguageException
+        $this->partialUpdateItem('/languages/' . $defaultLanguageId, ['enabled' => false], ['language_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        // DefaultLanguageException::CANNOT_DISABLE_ERROR
+        $this->partialUpdateItem('/languages/bulk-update-status', [
+            'languageIds' => [$defaultLanguageId],
+            'enabled' => false,
+        ], ['language_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertEquals($defaultLanguage, $this->getLanguage($defaultLanguageId));
+    }
+
     /**
-     * @depends testSetStatus
+     * @depends testUpdateStatus
      */
     public function testDeleteLanguage(int $languageId): void
     {
@@ -300,7 +317,6 @@ class LanguageEndpointTest extends ApiTestCase
     {
         $this->getItem('/languages/999999', ['language_read'], Response::HTTP_NOT_FOUND);
         $this->partialUpdateItem('/languages/999999', ['name' => 'Whatever'], ['language_write'], Response::HTTP_NOT_FOUND);
-        $this->partialUpdateItem('/languages/999999/set-status', ['enabled' => false], ['language_write'], Response::HTTP_NOT_FOUND);
         $this->deleteItem('/languages/999999', ['language_write'], Response::HTTP_NOT_FOUND);
     }
 
@@ -312,7 +328,7 @@ class LanguageEndpointTest extends ApiTestCase
         ];
         $languageIds = array_map(static fn (array $language): int => (int) $language['languageId'], $languages);
 
-        $this->updateItem('/languages/bulk-update-status', [
+        $this->partialUpdateItem('/languages/bulk-update-status', [
             'languageIds' => $languageIds,
             'enabled' => false,
         ], ['language_write'], Response::HTTP_NO_CONTENT);
@@ -323,13 +339,44 @@ class LanguageEndpointTest extends ApiTestCase
             );
         }
 
-        $this->updateItem('/languages/bulk-update-status', [
+        $this->partialUpdateItem('/languages/bulk-update-status', [
             'languageIds' => $languageIds,
             'enabled' => true,
         ], ['language_write'], Response::HTTP_NO_CONTENT);
         foreach ($languages as $language) {
             $this->assertEquals($language, $this->getLanguage((int) $language['languageId']));
         }
+
+        // The core handler stops at the first unknown language: the ones before it are updated, not the ones after
+        $this->partialUpdateItem('/languages/bulk-update-status', [
+            'languageIds' => [$languageIds[0], 999999, $languageIds[1]],
+            'enabled' => false,
+        ], ['language_write'], Response::HTTP_NOT_FOUND);
+        $this->assertEquals(array_merge($languages[0], ['enabled' => false]), $this->getLanguage($languageIds[0]));
+        $this->assertEquals($languages[1], $this->getLanguage($languageIds[1]));
+    }
+
+    public function testInvalidBulkUpdateStatus(): void
+    {
+        // The list and the status are validated before anything runs
+        $response = $this->partialUpdateItem('/languages/bulk-update-status', [
+            'languageIds' => [0, '3abc'],
+            'enabled' => false,
+        ], ['language_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertIsArray($response);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'languageIds[0]', 'message' => 'This value should be positive.'],
+            ['propertyPath' => 'languageIds[1]', 'message' => 'This value should be of type integer.'],
+        ], $response);
+
+        $response = $this->partialUpdateItem('/languages/bulk-update-status', [
+            'languageIds' => [],
+        ], ['language_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertIsArray($response);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'languageIds', 'message' => 'This value should not be blank.'],
+            ['propertyPath' => 'enabled', 'message' => 'This value should not be null.'],
+        ], $response);
     }
 
     public function testBulkDelete(): void
@@ -347,6 +394,37 @@ class LanguageEndpointTest extends ApiTestCase
             $this->getItem('/languages/' . $languageId, ['language_read'], Response::HTTP_NOT_FOUND);
             unset(self::$createdLanguages[$languageId]);
         }
+
+        // The core handler stops at the first unknown language: the ones before it are deleted, not the ones after
+        $first = (int) $this->createLanguage('sk', 'sk-sk')['languageId'];
+        $last = $this->createLanguage('sl', 'sl-si');
+        $this->bulkDeleteItems('/languages/bulk-delete', [
+            'languageIds' => [$first, 999999, (int) $last['languageId']],
+        ], ['language_write'], Response::HTTP_NOT_FOUND);
+        $this->getItem('/languages/' . $first, ['language_read'], Response::HTTP_NOT_FOUND);
+        unset(self::$createdLanguages[$first]);
+        $this->assertEquals($last, $this->getLanguage((int) $last['languageId']));
+    }
+
+    public function testInvalidBulkDelete(): void
+    {
+        // The list is validated before anything runs
+        $response = $this->bulkDeleteItems('/languages/bulk-delete', [
+            'languageIds' => [0, '3abc'],
+        ], ['language_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertIsArray($response);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'languageIds[0]', 'message' => 'This value should be positive.'],
+            ['propertyPath' => 'languageIds[1]', 'message' => 'This value should be of type integer.'],
+        ], $response);
+
+        $response = $this->bulkDeleteItems('/languages/bulk-delete', [
+            'languageIds' => [],
+        ], ['language_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertIsArray($response);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'languageIds', 'message' => 'This value should not be blank.'],
+        ], $response);
     }
 
     public function testInvalidCreate(): void

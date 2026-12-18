@@ -29,7 +29,6 @@ use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
 use PrestaShop\PrestaShop\Core\Domain\Language\Command\AddLanguageCommand;
 use PrestaShop\PrestaShop\Core\Domain\Language\Command\DeleteLanguageCommand;
 use PrestaShop\PrestaShop\Core\Domain\Language\Command\EditLanguageCommand;
-use PrestaShop\PrestaShop\Core\Domain\Language\Command\ToggleLanguageStatusCommand;
 use PrestaShop\PrestaShop\Core\Domain\Language\Exception\DefaultLanguageException;
 use PrestaShop\PrestaShop\Core\Domain\Language\Exception\LanguageConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Language\Exception\LanguageException;
@@ -126,19 +125,12 @@ use Symfony\Component\Validator\Constraints as Assert;
             extraProperties: [
                 'minVersion' => '9.3.0',
             ],
-        ),
-        new CQRSPartialUpdate(
-            uriTemplate: '/languages/{languageId}/set-status',
-            requirements: ['languageId' => '\d+'],
-            validationContext: ['groups' => ['Default', 'SetStatus']],
-            CQRSCommand: ToggleLanguageStatusCommand::class,
-            CQRSCommandMapping: self::STATUS_COMMAND_MAPPING,
-            CQRSQuery: GetLanguageForEditing::class,
-            CQRSQueryMapping: self::QUERY_MAPPING,
-            scopes: ['language_write'],
-            extraProperties: [
-                'minVersion' => '9.3.0',
-            ],
+            openapi: new OpenApiOperation(
+                summary: 'Update a language.',
+                description: 'Updates an existing language and returns it. Only the fields present in the payload are '
+                    . 'modified; the status is changed here too (`enabled`). Disabling the default language answers '
+                    . '422. The images are replaced through the multipart POST on the same URI.',
+            ),
         ),
         new CQRSDelete(
             uriTemplate: '/languages/{languageId}',
@@ -194,7 +186,6 @@ class Language
 
     public bool $rtl;
 
-    #[Assert\NotNull(groups: ['SetStatus'])]
     public bool $enabled;
 
     /**
@@ -256,9 +247,5 @@ class Language
         '[shopIds]' => '[shopAssociation]',
         '[flagImage].pathName' => '[flagImagePath]',
         '[noPictureImage].pathName' => '[noPictureImagePath]',
-    ];
-
-    public const STATUS_COMMAND_MAPPING = [
-        '[enabled]' => '[expectedStatus]',
     ];
 }

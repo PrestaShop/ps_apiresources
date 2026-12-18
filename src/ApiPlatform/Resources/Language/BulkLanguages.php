@@ -25,6 +25,7 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Language;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Domain\Language\Command\BulkDeleteLanguagesCommand;
 use PrestaShop\PrestaShop\Core\Domain\Language\Exception\DefaultLanguageException;
 use PrestaShop\PrestaShop\Core\Domain\Language\Exception\LanguageException;
@@ -44,6 +45,12 @@ use Symfony\Component\Validator\Constraints as Assert;
             extraProperties: [
                 'minVersion' => '9.3.0',
             ],
+            openapi: new OpenApiOperation(
+                summary: 'Delete several languages.',
+                description: 'Deletes the listed languages, in the order of the list. The core handler stops at the '
+                    . 'first language it cannot delete (unknown: 404; default or in use: 422): the languages before it '
+                    . 'are deleted, the ones after it are not, and the response reports that first failure only.',
+            ),
         ),
     ],
     exceptionToStatus: [
@@ -59,5 +66,6 @@ class BulkLanguages
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank]
+    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
     public array $languageIds;
 }
