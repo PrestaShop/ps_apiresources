@@ -35,7 +35,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  * thread representation lives on CustomerThreadDetails, so this operation answers an empty
  * 204: the result is observed through GET /customer-threads/{customerThreadId}/details.
  *
- * Requires PrestaShop/PrestaShop#42047 (develop, so 9.3.0), which gives
+ * Requires PrestaShop/PrestaShop#42047 (9.2.x, so 9.2.3), which gives
  * ForwardCustomerThreadCommand a public constructor: the named constructors the older cores
  * ship with cannot be used by the serializer.
  */
@@ -48,7 +48,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommand: ForwardCustomerThreadCommand::class,
             scopes: ['customer_service_write'],
             extraProperties: [
-                'minVersion' => '9.3.0',
+                'minVersion' => '9.2.3',
             ],
         ),
     ],
