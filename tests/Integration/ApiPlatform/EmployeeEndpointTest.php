@@ -33,8 +33,6 @@ class EmployeeEndpointTest extends ApiTestCase
 
     private static int $langId;
 
-    private static string $avatarUrl;
-
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
@@ -69,10 +67,12 @@ class EmployeeEndpointTest extends ApiTestCase
             '/employees/1',
         ];
 
-        yield 'update endpoint' => [
-            'PATCH',
-            '/employees/1',
-        ];
+        if (self::isVersionAtLeast('9.2.2')) {
+            yield 'update endpoint' => [
+                'PATCH',
+                '/employees/1',
+            ];
+        }
 
         yield 'delete endpoint' => [
             'DELETE',
@@ -180,13 +180,12 @@ class EmployeeEndpointTest extends ApiTestCase
         $employeeId = $this->createEmployee('john.doe@example.com');
 
         $employee = $this->getItem('/employees/' . $employeeId, ['employee_read']);
-        // The avatar URL depends on the shop URL: its format is checked, then it is copied
+        // The avatar URL depends on the shop URL: its format is checked, then it is copied into the expected payload
         $this->assertArrayHasKey('avatarUrl', $employee);
         $this->assertIsString($employee['avatarUrl']);
-        self::$avatarUrl = $employee['avatarUrl'];
         // The resource carries no password property at all, in either direction
         $this->assertEquals(
-            $this->expectedEmployee($employeeId, 'john.doe@example.com', ['avatarUrl' => self::$avatarUrl]),
+            $this->expectedEmployee($employeeId, 'john.doe@example.com', ['avatarUrl' => $employee['avatarUrl']]),
             $employee
         );
 
@@ -194,49 +193,7 @@ class EmployeeEndpointTest extends ApiTestCase
     }
 
     /**
-     * Up to 9.2.1, EditEmployeeHandler overwrites every field from the command whether it was sent
-     * or not, so the requests carry the whole representation; only the field under test changes.
-     * PrestaShop/PrestaShop#43276 makes the handler apply only the fields sent.
-     *
      * @depends testGetEmployee
-     */
-    public function testPartialUpdateEmployee(int $employeeId): int
-    {
-        $payload = [
-            'firstName' => 'John',
-            'lastName' => 'Doe',
-            'email' => 'john.doe@example.com',
-            'defaultPageId' => self::accessibleTabId(),
-            'languageId' => self::$langId,
-            'profileId' => self::$profileId,
-            'shopIds' => [1],
-            'hasEnabledGravatar' => false,
-            'enabled' => true,
-        ];
-
-        $this->assertEquals(
-            $this->expectedEmployee($employeeId, 'john.doe@example.com', ['firstName' => 'Johnny', 'avatarUrl' => self::$avatarUrl]),
-            $this->partialUpdateItem('/employees/' . $employeeId, ['firstName' => 'Johnny'] + $payload, ['employee_write'])
-        );
-
-        $expectedEmployee = $this->expectedEmployee($employeeId, 'john.doe@example.com', [
-            'firstName' => 'Johnny',
-            'lastName' => 'Updated',
-            'avatarUrl' => self::$avatarUrl,
-        ]);
-        $this->assertEquals(
-            $expectedEmployee,
-            $this->partialUpdateItem('/employees/' . $employeeId, ['firstName' => 'Johnny', 'lastName' => 'Updated'] + $payload, ['employee_write'])
-        );
-
-        // Verify the GET reflects the changes
-        $this->assertEquals($expectedEmployee, $this->getItem('/employees/' . $employeeId, ['employee_read']));
-
-        return $employeeId;
-    }
-
-    /**
-     * @depends testPartialUpdateEmployee
      */
     public function testListEmployees(int $employeeId): int
     {
@@ -258,8 +215,8 @@ class EmployeeEndpointTest extends ApiTestCase
         $this->assertEquals(
             [
                 'employeeId' => $employeeId,
-                'firstName' => 'Johnny',
-                'lastName' => 'Updated',
+                'firstName' => 'John',
+                'lastName' => 'Doe',
                 'email' => 'john.doe@example.com',
                 'profileId' => self::$profileId,
                 'profileName' => $testEmployee['profileName'],
@@ -319,6 +276,8 @@ class EmployeeEndpointTest extends ApiTestCase
 
     public function testInvalidEmail(): void
     {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
         $employeeId = $this->createEmployee('invalid.email@example.com');
 
         // The core Email value object answers an empty or too long address with an unmapped exception
@@ -331,6 +290,30 @@ class EmployeeEndpointTest extends ApiTestCase
             ], $response);
         }
         $this->assertEquals('invalid.email@example.com', $this->getItem('/employees/' . $employeeId, ['employee_read'])['email']);
+    }
+
+    /**
+     * The back office form requires both names (NotBlank) up to 255 characters: an empty name used to reach the
+     * object model, whose validation answers 500
+     */
+    public function testInvalidNames(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        $employeeId = $this->createEmployee('invalid.names@example.com');
+        $employee = $this->getItem('/employees/' . $employeeId, ['employee_read']);
+
+        foreach (['firstName', 'lastName'] as $field) {
+            foreach (['', str_repeat('a', 256)] as $value) {
+                $response = $this->partialUpdateItem('/employees/' . $employeeId, [
+                    $field => $value,
+                ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+                $this->assertValidationErrors([
+                    ['propertyPath' => $field],
+                ], $response);
+            }
+        }
+        $this->assertEquals($employee, $this->getItem('/employees/' . $employeeId, ['employee_read']));
     }
 
     /**
@@ -353,6 +336,8 @@ class EmployeeEndpointTest extends ApiTestCase
 
     public function testInvalidIds(): void
     {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
         $employeeId = $this->createEmployee('invalid.ids@example.com');
         $employee = $this->getItem('/employees/' . $employeeId, ['employee_read']);
 
@@ -371,6 +356,8 @@ class EmployeeEndpointTest extends ApiTestCase
 
     public function testInvalidShopIds(): void
     {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
         $employeeId = $this->createEmployee('invalid.shops@example.com');
 
         $response = $this->partialUpdateItem('/employees/' . $employeeId, [
@@ -529,18 +516,40 @@ class EmployeeEndpointTest extends ApiTestCase
     }
 
     /**
-     * PrestaShop/PrestaShop#43276 (9.2.2): EditEmployeeHandler applies only the fields sent, and answers 404 on an
-     * unknown id instead of saving a new employee
+     * The PATCH needs PrestaShop/PrestaShop#43276 (9.2.2): before it, EditEmployeeHandler overwrites every field
+     * whether it was sent or not, and saves a new employee on an unknown id. Each request sends one field only and
+     * the whole payload is asserted, so a field reset by the handler fails the test.
      */
-    public function testPartialUpdateWithOneField(): void
+    public function testPartialUpdateEmployee(): void
     {
         $this->markTestSkippedByMinVersion('9.2.2');
 
         $employeeId = $this->createEmployee('partial.update@example.com');
-        $employee = $this->getItem('/employees/' . $employeeId, ['employee_read']);
+        $expectedEmployee = $this->getItem('/employees/' . $employeeId, ['employee_read']);
+        $this->assertEquals($this->expectedEmployee($employeeId, 'partial.update@example.com', [
+            'avatarUrl' => $expectedEmployee['avatarUrl'],
+        ]), $expectedEmployee);
 
-        $updatedEmployee = $this->partialUpdateItem('/employees/' . $employeeId, ['lastName' => 'Durand'], ['employee_write']);
-        $this->assertEquals(['lastName' => 'Durand'] + $employee, $updatedEmployee);
+        $expectedEmployee['firstName'] = 'Johnny';
+        $this->assertEquals(
+            $expectedEmployee,
+            $this->partialUpdateItem('/employees/' . $employeeId, ['firstName' => 'Johnny'], ['employee_write'])
+        );
+
+        // The first name of the previous request is kept
+        $expectedEmployee['lastName'] = 'Durand';
+        $this->assertEquals(
+            $expectedEmployee,
+            $this->partialUpdateItem('/employees/' . $employeeId, ['lastName' => 'Durand'], ['employee_write'])
+        );
+
+        $expectedEmployee['enabled'] = false;
+        $this->assertEquals(
+            $expectedEmployee,
+            $this->partialUpdateItem('/employees/' . $employeeId, ['enabled' => false], ['employee_write'])
+        );
+
+        $this->assertEquals($expectedEmployee, $this->getItem('/employees/' . $employeeId, ['employee_read']));
 
         $this->partialUpdateItem('/employees/999999', ['lastName' => 'Durand'], ['employee_write'], Response::HTTP_NOT_FOUND);
     }
