@@ -23,6 +23,7 @@ declare(strict_types=1);
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
 use PrestaShop\PrestaShop\Core\Domain\OrderReturn\Exception\OrderReturnNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\OrderReturn\Exception\OrderReturnProductNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
@@ -282,6 +283,34 @@ class OrderReturnActionsEndpointTest extends ApiTestCase
             Response::HTTP_OK
         ));
         $this->assertSame([self::productLine(2)], $this->listProducts($orderReturnId));
+    }
+
+    public function testBulkDeleteProductsWithAnUnknownLine(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+        // Three lines, so that removing two rows keeps one: the core checks the count before deleting anything
+        $orderReturnId = $this->seedOrderReturn();
+        $this->addCustomizedLine($orderReturnId, 1, 9201);
+
+        // The order detail 3 is not a line of the return: it is reported, the customized line is deleted all the same
+        $this->bulkCommandItemsWithExpectedErrors(
+            Request::METHOD_DELETE,
+            '/order-returns/' . $orderReturnId . '/products/bulk-delete',
+            ['stagedProductRows' => [
+                ['orderDetailId' => 1, 'customizationId' => 9201],
+                ['orderDetailId' => 3, 'customizationId' => 0],
+            ]],
+            [
+                [
+                    'type' => OrderReturnProductNotFoundException::class,
+                    'message' => sprintf('Order detail 3 (customization 0) is not part of order return %d.', $orderReturnId),
+                    'status' => Response::HTTP_NOT_FOUND,
+                ],
+            ],
+            ['order_return_write']
+        );
+
+        $this->assertSame([self::productLine(1), self::productLine(2)], $this->listProducts($orderReturnId));
     }
 
     public function testBulkDeleteEveryProductFromOrderReturnIsRefused(): void
