@@ -57,10 +57,11 @@ class OrderCartDuplicationEndpointTest extends ApiTestCase
 
     public function testDuplicateNotFoundOrderCart(): void
     {
-        // Depends on the core guard added in PrestaShop/PrestaShop#42065:
-        // without it, DuplicateOrderCartHandler feeds `false` into
-        // ContextStateManager::setCart(?Cart) and produces a TypeError (500)
-        // before the OrderNotFoundException → 404 mapping can fire.
+        // Depends on the core guard added in PrestaShop/PrestaShop#42065, which throws a
+        // CartNotFoundException (mapped to 404) when the order has no cart. Without it,
+        // DuplicateOrderCartHandler feeds `false` into ContextStateManager::setCart(?Cart)
+        // and produces a TypeError (500). Once merged, this skip becomes a
+        // markTestSkippedByMinVersion() on the release that ships it.
         self::markTestSkipped('Requires PrestaShop/PrestaShop#42065 (guard for missing order cart).');
 
         $this->updateItem(

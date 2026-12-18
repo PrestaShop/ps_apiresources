@@ -22,6 +22,7 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Order;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use PrestaShop\PrestaShop\Core\Domain\Cart\Exception\CartNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\DuplicateOrderCartCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Exception\DuplicateOrderCartException;
 use PrestaShop\PrestaShop\Core\Domain\Order\Exception\OrderNotFoundException;
@@ -43,6 +44,8 @@ use Symfony\Component\HttpFoundation\Response;
     ],
     exceptionToStatus: [
         OrderNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // Thrown by the core guard of PrestaShop/PrestaShop#42065 when the order has no cart
+        CartNotFoundException::class => Response::HTTP_NOT_FOUND,
         DuplicateOrderCartException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
