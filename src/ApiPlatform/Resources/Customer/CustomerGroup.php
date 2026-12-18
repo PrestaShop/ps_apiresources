@@ -136,6 +136,7 @@ class CustomerGroup
     public array $shopIds;
 
     public const QUERY_MAPPING = [
+        '[_context][shopConstraint]' => '[shopConstraint]',
         '[id]' => '[customerGroupId]',
         '[localizedNames]' => '[names]',
         '[reduction]' => '[reductionPercent]',
