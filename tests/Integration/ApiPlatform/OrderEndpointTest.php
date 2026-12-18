@@ -89,7 +89,6 @@ class OrderEndpointTest extends ApiTestCase
 
     public static function getProtectedEndpoints(): iterable
     {
-        yield 'resend email endpoint' => ['POST', '/orders/1/resend-email'];
         yield 'set invoice note endpoint' => ['PATCH', '/orders/invoices/1'];
         // The operations returning the order are filtered out on older cores, where they answer 404 instead of 401
         if (self::isVersionAtLeast('9.2.2')) {
@@ -343,7 +342,7 @@ class OrderEndpointTest extends ApiTestCase
         $this->assertEquals($order, $this->getOrder(self::ORDER_ID));
     }
 
-    public function testUpdateStatusAndResendEmail(): void
+    public function testUpdateStatus(): void
     {
         $this->markTestSkippedByMinVersion('9.2.2');
 
@@ -383,13 +382,6 @@ class OrderEndpointTest extends ApiTestCase
         $this->partialUpdateItem('/orders/' . self::ORDER_ID . '/update-status', [
             'orderStateId' => $paymentErrorStateId,
         ], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-
-        // The e-mail of the new status is sent again, the order does not change
-        $this->createItem('/orders/' . self::ORDER_ID . '/resend-email', [
-            'orderHistoryId' => $newEntry['orderHistoryId'],
-            'orderStateId' => $paymentErrorStateId,
-        ], ['order_write'], Response::HTTP_NO_CONTENT);
-        $this->assertEquals($expectedOrder, $this->getOrder(self::ORDER_ID));
     }
 
     public function testUpdateInvalidStatus(): void
@@ -404,24 +396,6 @@ class OrderEndpointTest extends ApiTestCase
         // The core reports an unknown status as an invalid one
         $this->partialUpdateItem($uri, ['orderStateId' => 99999], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->partialUpdateItem('/orders/99999/update-status', ['orderStateId' => 1], ['order_write'], Response::HTTP_NOT_FOUND);
-    }
-
-    public function testResendInvalidEmail(): void
-    {
-        $uri = '/orders/' . self::ORDER_ID . '/resend-email';
-        $errors = $this->requestWithEmptyBody('POST', $uri);
-        $this->assertValidationErrors([
-            ['propertyPath' => 'orderHistoryId', 'message' => 'This value should not be null.'],
-            ['propertyPath' => 'orderStateId', 'message' => 'This value should not be null.'],
-        ], $errors);
-        $errors = $this->createItem($uri, ['orderHistoryId' => 0, 'orderStateId' => 0], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->assertValidationErrors([
-            ['propertyPath' => 'orderHistoryId', 'message' => 'This value should be positive.'],
-            ['propertyPath' => 'orderStateId', 'message' => 'This value should be positive.'],
-        ], $errors);
-        // The core reports an unknown status as an invalid one
-        $this->createItem($uri, ['orderHistoryId' => 1, 'orderStateId' => 99999], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->createItem('/orders/99999/resend-email', ['orderHistoryId' => 1, 'orderStateId' => 1], ['order_write'], Response::HTTP_NOT_FOUND);
     }
 
     public function testUpdateCarrier(): void

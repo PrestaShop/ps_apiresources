@@ -41,7 +41,6 @@ use PrestaShop\PrestaShop\Core\Domain\Order\Command\ChangeOrderCurrencyCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\ChangeOrderDeliveryAddressCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\ChangeOrderInvoiceAddressCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\DeleteCartRuleFromOrderCommand;
-use PrestaShop\PrestaShop\Core\Domain\Order\Command\ResendOrderEmailCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\SetInternalOrderNoteCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\UpdateOrderShippingDetailsCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\UpdateOrderStatusCommand;
@@ -217,22 +216,6 @@ use Symfony\Component\Validator\Constraints as Assert;
                 description: 'Adds a status to the history of the order, with the side effects of that status (e-mail '
                     . 'to the customer, invoice, payment, stock), and returns the order. The current status or an '
                     . 'unknown one answer 422. The core accepts a deleted status, which the back office does not list.',
-            ),
-        ),
-        new CQRSCreate(
-            uriTemplate: '/orders/{orderId}/resend-email',
-            requirements: ['orderId' => '\d+'],
-            output: false,
-            CQRSCommand: ResendOrderEmailCommand::class,
-            scopes: ['order_write'],
-            CQRSCommandMapping: [
-                '[orderStateId]' => '[orderStatusId]',
-            ],
-            validationContext: ['groups' => ['Default', 'ResendEmail']],
-            openapi: new OpenApiOperation(
-                summary: 'Send again the e-mail of an order status.',
-                description: 'Sends again to the customer the e-mail of an entry of the status history (orderHistoryId '
-                    . 'and its orderStateId, read in history). Nothing changes on the order: the response is a 204.',
             ),
         ),
         new CQRSPartialUpdate(
@@ -431,9 +414,9 @@ class Order
 
     public string $carrierName;
 
-    // Input of PATCH /update-status and POST /resend-email as well
+    // Input of PATCH /update-status as well
     #[ApiProperty(openapiContext: ['description' => 'Current status of the order (order state).'])]
-    #[Assert\NotNull(groups: ['UpdateStatus', 'ResendEmail'])]
+    #[Assert\NotNull(groups: ['UpdateStatus'])]
     #[Assert\Positive]
     public int $orderStateId;
 
@@ -530,12 +513,6 @@ class Order
     // Path variable of DELETE /discounts/{orderCartRuleId}
     #[ApiProperty(readable: false, writable: false)]
     public int $orderCartRuleId;
-
-    // Input of POST /resend-email: the entry of history whose e-mail is sent again
-    #[ApiProperty(readable: false)]
-    #[Assert\NotNull(groups: ['ResendEmail'])]
-    #[Assert\Positive]
-    public int $orderHistoryId;
 
     // Input of PATCH /carriers/{orderCarrierId}, read back in carriers. No default value: an initialized write-only
     // property would be returned by the write operations. OrderCarrier limits the tracking number to 64 characters

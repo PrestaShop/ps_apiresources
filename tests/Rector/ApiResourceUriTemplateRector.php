@@ -134,7 +134,6 @@ final class ApiResourceUriTemplateRector extends AbstractRector
         'set-delivery-address',
         'set-currency',
         'update-status',
-        'resend-email',
     ];
 
     /**
