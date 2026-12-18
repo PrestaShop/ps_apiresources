@@ -64,3 +64,10 @@ parameters:
             message: "#Class .*Search\\\\Query\\\\GetIndexedProductsCount not found.#"
             identifier: class.notFound
             path: ../../src/ApiPlatform/Resources/SearchIndexation/SearchIndexation.php
+        # The OrderReturn delete CQRS classes and GetOrderReturnProducts only exist since PrestaShop 9.2. The
+        # operations using them declare minVersion 9.2.0 or 9.2.2, so they are filtered out on older cores. Only
+        # these classes are listed: the OrderReturn classes this core has are still checked.
+        -
+            message: "#Class .*OrderReturn\\\\(Command\\\\(Bulk)?Delete[A-Za-z]+Command|Exception\\\\CannotDeleteLastProductFromOrderReturnException|Query\\\\GetOrderReturnProducts) not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/OrderReturn/*
