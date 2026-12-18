@@ -80,10 +80,11 @@ class ApiClientSecret
     /**
      * Required by the PATCH, ignored by the PUT which generates it. The length bounds are the
      * ones of the core value object (ApiClientSecret::MIN_SIZE / MAX_SIZE), checked here so that
-     * the violation is reported on the field without echoing the secret sent.
+     * the violation is reported on the field without echoing the secret sent. The core counts
+     * bytes (strlen()), so does this constraint.
      */
     #[Assert\NotBlank(groups: ['Force'])]
-    #[Assert\Length(min: 32, max: 72, groups: ['Force'])]
+    #[Assert\Length(min: 32, max: 72, countUnit: Assert\Length::COUNT_BYTES, groups: ['Force'])]
     public string $secret;
 
     public const RESOURCE_MAPPING = [

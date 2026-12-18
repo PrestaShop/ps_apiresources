@@ -80,6 +80,8 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         );
 
         $this->assertNull($response);
+        // The new secret is the one the API client authenticates with
+        $this->assertSecretGrantsAccessToken(self::FORCED_SECRET);
 
         return $apiClient;
     }
@@ -128,6 +130,27 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         }
     }
 
+    /**
+     * @depends testForceApiClientSecret
+     */
+    public function testForceMissingApiClientSecretIsRejected(array $apiClient): void
+    {
+        // An empty JSON object, sent as is: the helpers turn an empty array into an empty body
+        $validationErrors = $this->requestApi(
+            'PATCH',
+            '/api-clients/' . $apiClient['apiClientId'] . '/secrets',
+            null,
+            ['api_client_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            ['body' => '{}', 'headers' => ['content-type' => 'application/json']]
+        );
+
+        $this->assertIsArray($validationErrors);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'secret', 'message' => 'This value should not be blank.'],
+        ], $validationErrors);
+    }
+
     public function testForceSecretOfUnknownApiClient(): void
     {
         $this->partialUpdateItem(
@@ -170,5 +193,35 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         $this->assertNotEquals($apiClient['secret'], $response['secret']);
         $this->assertGreaterThanOrEqual(ApiClientSecret::MIN_SIZE, strlen($response['secret']));
         $this->assertLessThanOrEqual(ApiClientSecret::MAX_SIZE, strlen($response['secret']));
+        // The generated secret is saved: the API client authenticates with it
+        $this->assertSecretGrantsAccessToken($response['secret']);
+    }
+
+    public function testGenerateSecretOfUnknownApiClient(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        $this->updateItem(
+            '/api-clients/999999/secrets',
+            [],
+            ['api_client_write'],
+            Response::HTTP_NOT_FOUND
+        );
+    }
+
+    private function assertSecretGrantsAccessToken(string $secret): void
+    {
+        $response = $this->requestApi('POST', '/access_token', null, [], Response::HTTP_OK, [
+            'extra' => ['parameters' => [
+                'client_id' => 'client_id_secret_test',
+                'client_secret' => $secret,
+                'grant_type' => 'client_credentials',
+                'scope' => ['api_client_read'],
+            ]],
+            'headers' => ['content-type' => 'application/x-www-form-urlencoded'],
+        ]);
+
+        $this->assertIsArray($response);
+        $this->assertNotEmpty($response['access_token'] ?? null);
     }
 }
