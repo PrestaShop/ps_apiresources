@@ -65,7 +65,10 @@ use Symfony\Component\Validator\Constraints as Assert;
             openapi: new OpenApiOperation(
                 summary: 'Remove several product lines from an order return.',
                 description: 'Requires PrestaShop 9.2.2. The body is required. Answers the remaining lines, like '
-                    . 'GET /order-returns/{orderReturnId}/products. An order return keeps at least one line (422).',
+                    . 'GET /order-returns/{orderReturnId}/products. An order return keeps at least one line (422), '
+                    . 'counted from the number of rows sent. The rows that are not lines of the order return are '
+                    . 'listed in a 207 response, each with a 404 error, and the other rows are deleted; that response '
+                    . 'does not hold the remaining lines.',
             ),
             CQRSCommand: BulkDeleteProductsFromOrderReturnCommand::class,
             // The command reads the column names of the rows

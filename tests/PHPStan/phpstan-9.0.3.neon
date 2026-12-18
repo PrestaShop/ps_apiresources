@@ -74,10 +74,10 @@ parameters:
             message: "#Class .*Domain\\\\Search\\\\.* not found.#"
             identifier: class.notFound
             path: ../../src/ApiPlatform/Resources/SearchIndexation/SearchIndexation.php
-        # The OrderReturn delete/bulk CQRS classes only exist since PrestaShop 9.2. The
-        # operations declare minVersion 9.2.0, so ApiResourceScopesExtractor drops them on
-        # older cores and they are expected to be absent here.
+        # The OrderReturn delete CQRS classes and GetOrderReturnProducts only exist since PrestaShop 9.2. The
+        # operations using them declare minVersion 9.2.0 or 9.2.2, so they are filtered out on older cores. Only
+        # these classes are listed: the OrderReturn classes this core has are still checked.
         -
-            message: "#Class .*OrderReturn\\\\(Command|Exception|Query).* not found.#"
+            message: "#Class .*OrderReturn\\\\(Command\\\\(Bulk)?Delete[A-Za-z]+Command|Exception\\\\CannotDeleteLastProductFromOrderReturnException|Query\\\\GetOrderReturnProducts) not found.#"
             identifier: class.notFound
             path: ../../src/ApiPlatform/Resources/OrderReturn/*
