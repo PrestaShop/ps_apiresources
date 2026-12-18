@@ -328,7 +328,9 @@ class TaxRuleEndpointTest extends ApiTestCase
         ));
 
         $this->assertEquals(
-            [$this->expectedTaxRuleListItem($fixtures, 'DE', 'Germany', 2, 'API test rule DE')],
+            $this->expectedTaxRuleListOfGroup($fixtures, [
+                $this->expectedTaxRuleListItem($fixtures, 'DE', 'Germany', 2, 'API test rule DE'),
+            ]),
             $this->listTaxRulesOfGroup($fixtures['taxRulesGroupId'])
         );
     }
@@ -349,10 +351,10 @@ class TaxRuleEndpointTest extends ApiTestCase
         );
 
         $this->assertEquals(
-            [
+            $this->expectedTaxRuleListOfGroup($fixtures, [
                 $this->expectedTaxRuleListItem($fixtures, 'IT', 'Italy', 1, 'API test rule IT'),
                 $this->expectedTaxRuleListItem($fixtures, 'DE', 'Germany', 2, 'API test rule DE'),
-            ],
+            ]),
             $this->listTaxRulesOfGroup($fixtures['taxRulesGroupId'])
         );
     }
@@ -370,11 +372,11 @@ class TaxRuleEndpointTest extends ApiTestCase
         );
 
         $this->assertEquals(
-            [
+            $this->expectedTaxRuleListOfGroup($fixtures, [
                 $this->expectedTaxRuleListItem($fixtures, 'FR', 'France', 0, 'API test rule FR'),
                 $this->expectedTaxRuleListItem($fixtures, 'IT', 'Italy', 1, 'API test rule IT'),
                 $this->expectedTaxRuleListItem($fixtures, 'DE', 'Germany', 2, 'API test rule DE'),
-            ],
+            ]),
             $this->listTaxRulesOfGroup($fixtures['taxRulesGroupId'])
         );
     }
@@ -384,7 +386,7 @@ class TaxRuleEndpointTest extends ApiTestCase
         // The payload is validated before anything runs
         $response = $this->bulkDeleteItems(
             '/tax-rules/bulk-delete',
-            ['taxRulesGroupId' => 1, 'taxRuleIds' => [0, '3abc']],
+            ['taxRulesGroupId' => 1, 'taxRuleIds' => [0, '3abc', null]],
             ['tax_rule_write'],
             Response::HTTP_UNPROCESSABLE_ENTITY
         );
@@ -392,6 +394,7 @@ class TaxRuleEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'taxRuleIds[0]', 'message' => 'This value should be positive.'],
             ['propertyPath' => 'taxRuleIds[1]', 'message' => 'This value should be of type integer.'],
+            ['propertyPath' => 'taxRuleIds[2]', 'message' => 'This value should not be null.'],
         ], $response);
 
         $response = $this->bulkDeleteItems(
@@ -485,13 +488,38 @@ class TaxRuleEndpointTest extends ApiTestCase
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<string, mixed> the whole list response, envelope included
      */
     private function listTaxRulesOfGroup(int $taxRulesGroupId): array
     {
         return $this->listItems('/tax-rules?orderBy=taxRuleId&sortOrder=asc', ['tax_rule_read'], [
             'taxRulesGroupId' => $taxRulesGroupId,
-        ])['items'];
+        ]);
+    }
+
+    /**
+     * @param array{taxRulesGroupId: int, taxId: int, taxRuleIds: array<string, int>, countryIds: array<string, int>} $fixtures
+     * @param array<int, array<string, mixed>> $items
+     *
+     * @return array<string, mixed>
+     */
+    private function expectedTaxRuleListOfGroup(array $fixtures, array $items): array
+    {
+        $expected = [
+            'totalItems' => count($items),
+            'orderBy' => 'taxRuleId',
+            'sortOrder' => 'asc',
+            'limit' => 50,
+            'offset' => 0,
+            'filters' => ['taxRulesGroupId' => $fixtures['taxRulesGroupId']],
+            'items' => $items,
+        ];
+        if (self::isVersionUnder('9.2.2')) {
+            // The first page has a null offset the serializer drops, PrestaShop 9.2.2 returns 0
+            unset($expected['offset']);
+        }
+
+        return $expected;
     }
 
     /**

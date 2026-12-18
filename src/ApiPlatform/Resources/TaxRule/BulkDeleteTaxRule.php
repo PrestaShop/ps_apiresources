@@ -73,6 +73,6 @@ class BulkDeleteTaxRule
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\NotNull(), new Assert\Type('integer'), new Assert\Positive()])]
     public array $taxRuleIds;
 }
