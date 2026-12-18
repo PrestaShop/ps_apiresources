@@ -45,7 +45,7 @@ class ProfilePermissionEndpointTest extends ApiTestCase
 
     public static function getProtectedEndpoints(): iterable
     {
-        yield 'permissions configuration endpoint' => ['GET', '/profiles/permissions?employeeProfileId=1'];
+        yield 'permissions configuration endpoint' => ['GET', '/profiles/1/permissions'];
 
         // The two permission endpoints are covered by testPermissionEndpointsAreProtected()
         // instead: the generic helper sends no body, and these commands cannot be built without
@@ -92,7 +92,7 @@ class ProfilePermissionEndpointTest extends ApiTestCase
     private function getPermissionsConfiguration(): array
     {
         return $this->getItem(
-            '/profiles/permissions?employeeProfileId=' . self::SUPER_ADMIN_PROFILE_ID,
+            '/profiles/' . self::SUPER_ADMIN_PROFILE_ID . '/permissions',
             ['profile_read']
         );
     }
@@ -103,7 +103,7 @@ class ProfilePermissionEndpointTest extends ApiTestCase
 
         $this->assertEquals(
             [
-                'employeeProfileId',
+                'profileId',
                 'hasEmployeeEditPermission',
                 'profilePermissionsForTabs',
                 'profilePermissionsForModules',
@@ -114,7 +114,7 @@ class ProfilePermissionEndpointTest extends ApiTestCase
             ],
             array_keys($result)
         );
-        $this->assertSame(self::SUPER_ADMIN_PROFILE_ID, $result['employeeProfileId']);
+        $this->assertSame(self::SUPER_ADMIN_PROFILE_ID, $result['profileId']);
 
         // The profile created by this suite is part of the configuration
         $this->assertArrayHasKey(self::$profileId, $result['profilePermissionsForTabs']);
@@ -126,7 +126,7 @@ class ProfilePermissionEndpointTest extends ApiTestCase
         if (self::isVersionAtLeast('9.2.2')) {
             $this->assertTrue($result['hasEmployeeEditPermission']);
             $this->assertFalse($this->getItem(
-                '/profiles/permissions?employeeProfileId=' . self::$profileId,
+                '/profiles/' . self::$profileId . '/permissions',
                 ['profile_read']
             )['hasEmployeeEditPermission']);
         }
@@ -218,7 +218,7 @@ class ProfilePermissionEndpointTest extends ApiTestCase
     public function testInvalidProfileIdIsRejected(): void
     {
         // ProfileId refuses 0: the value object answers 422, not 500
-        $this->getItem('/profiles/permissions?employeeProfileId=0', ['profile_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->getItem('/profiles/0/permissions', ['profile_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->updateItem(
             '/profiles/0/tab-permissions',
             ['tabId' => $this->getConfigurableTabId(), 'permission' => 'view', 'enabled' => true],
