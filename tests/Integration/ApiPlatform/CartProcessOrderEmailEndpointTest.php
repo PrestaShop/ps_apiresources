@@ -60,7 +60,7 @@ class CartProcessOrderEmailEndpointTest extends ApiTestCase
 
     public static function getProtectedEndpoints(): iterable
     {
-        yield 'send process order email endpoint' => ['PUT', '/carts/1/process-order-emails'];
+        yield 'send process order email endpoint' => ['POST', '/carts/1/process-order-emails'];
     }
 
     public function testSendProcessOrderEmail(): void
@@ -78,17 +78,20 @@ class CartProcessOrderEmailEndpointTest extends ApiTestCase
         $cartId = $this->createItem('/customers/' . $customerId . '/carts', null, ['customer_write'])['cartId'];
 
         // The command only sends the email, it has no read side to replay
-        $this->assertNull($this->updateItem('/carts/' . $cartId . '/process-order-emails', null, ['order_write'], Response::HTTP_NO_CONTENT));
+        $this->assertNull($this->requestApi('POST', '/carts/' . $cartId . '/process-order-emails', null, ['order_write'], Response::HTTP_NO_CONTENT));
     }
 
     public function testSendProcessOrderEmailForUnknownCart(): void
     {
-        $this->updateItem('/carts/999999/process-order-emails', null, ['order_write'], Response::HTTP_NOT_FOUND);
+        $this->requestApi('POST', '/carts/999999/process-order-emails', null, ['order_write'], Response::HTTP_NOT_FOUND);
     }
+
+    // CustomerNotFoundException (404) and CustomerConstraintException (422) are not reachable with API fixtures: the
+    // API creates carts for an existing customer only, and deleting a customer deletes its carts without an order.
 
     public function testSendProcessOrderEmailWithInvalidCartId(): void
     {
         // cartId=0 passes the URI \d+ requirement but new CartId(0) throws CartConstraintException
-        $this->updateItem('/carts/0/process-order-emails', null, ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->requestApi('POST', '/carts/0/process-order-emails', null, ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 }

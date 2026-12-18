@@ -26,15 +26,17 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use PrestaShop\PrestaShop\Core\Domain\Cart\Exception\CartConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Cart\Exception\CartNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Order\Command\SendProcessOrderEmailCommand;
 use PrestaShop\PrestaShop\Core\Domain\Order\Exception\OrderException;
-use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSCreate;
 use Symfony\Component\HttpFoundation\Response;
 
 #[ApiResource(
     operations: [
-        new CQRSUpdate(
+        // Every call sends a new email: a non-idempotent action, hence the POST method
+        new CQRSCreate(
             uriTemplate: '/carts/{cartId}/process-order-emails',
             requirements: ['cartId' => '\d+'],
             read: false,
@@ -49,6 +51,8 @@ use Symfony\Component\HttpFoundation\Response;
     exceptionToStatus: [
         CartNotFoundException::class => Response::HTTP_NOT_FOUND,
         CustomerNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // A cart without customer (id_customer = 0): new CustomerId(0) in the handler
+        CustomerConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         CartConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         // The handler wraps the legacy errors in it, and OrderEmailSendException (mail not sent) extends it
         OrderException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
