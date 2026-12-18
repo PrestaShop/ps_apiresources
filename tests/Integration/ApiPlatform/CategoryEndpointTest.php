@@ -349,46 +349,50 @@ class CategoryEndpointTest extends ApiTestCase
 
     /**
      * The tree is the read side of the whole category hierarchy, so it is asserted against a
-     * category this suite created rather than against whatever the fixtures ship: the
-     * standalone test could only check that the first row had the expected keys.
+     * category this suite created rather than against whatever the fixtures ship. The probe is
+     * disabled and nested two levels down, so the value of every field is checked below the
+     * first level of the tree, not only its keys.
      */
     public function testGetCategoriesTree(): void
     {
         $categoryId = $this->createItem('/categories', [
             'names' => ['en-US' => 'Tree probe EN', 'fr-FR' => 'Tree probe FR'],
             'linkRewrites' => ['en-US' => 'tree-probe-en', 'fr-FR' => 'tree-probe-fr'],
-            'isActive' => true,
-            'parentCategoryId' => 2,
+            'isActive' => false,
+            'parentCategoryId' => 4,
             'shopIds' => [1],
         ], ['category_write'])['categoryId'];
 
-        $node = static fn (int $id, string $name, array $children = []): array => [
+        $node = static fn (int $id, string $name, array $children = [], bool $enabled = true): array => [
             'categoryId' => $id,
-            'enabled' => true,
+            'enabled' => $enabled,
             'name' => $name,
             'displayName' => $name,
             'children' => $children,
         ];
 
-        // The whole tree, so a field lost or left unmapped at any depth fails the test
-        $this->assertEquals(
-            [
-                $node(2, 'Home', [
-                    $node(3, 'Clothes', [
-                        $node(4, 'Men'),
-                        $node(5, 'Women'),
+        try {
+            // The whole tree, so a field lost, left unmapped or wrongly valued at any depth fails the test
+            $this->assertEquals(
+                [
+                    $node(2, 'Home', [
+                        $node(3, 'Clothes', [
+                            $node(4, 'Men', [
+                                $node($categoryId, 'Tree probe EN', [], false),
+                            ]),
+                            $node(5, 'Women'),
+                        ]),
+                        $node(6, 'Accessories', [
+                            $node(7, 'Stationery'),
+                            $node(8, 'Home Accessories'),
+                        ]),
+                        $node(9, 'Art'),
                     ]),
-                    $node(6, 'Accessories', [
-                        $node(7, 'Stationery'),
-                        $node(8, 'Home Accessories'),
-                    ]),
-                    $node(9, 'Art'),
-                    $node($categoryId, 'Tree probe EN'),
-                ]),
-            ],
-            $this->getItem('/categories/trees', ['category_read'])
-        );
-
-        $this->deleteItem('/categories/' . $categoryId . '/associate_and_disable', ['category_write']);
+                ],
+                $this->getItem('/categories/trees', ['category_read'])
+            );
+        } finally {
+            $this->deleteItem('/categories/' . $categoryId . '/associate_and_disable', ['category_write']);
+        }
     }
 }
