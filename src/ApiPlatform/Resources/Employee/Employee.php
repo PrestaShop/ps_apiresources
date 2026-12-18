@@ -74,15 +74,15 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             CQRSQueryMapping: self::QUERY_MAPPING,
             CQRSCommandMapping: self::COMMAND_MAPPING,
+            // Before 9.2.2 (PrestaShop/PrestaShop#43276) EditEmployeeHandler overwrites every field, sent or not,
+            // so the operation is only a partial update from that version
+            extraProperties: [
+                'minVersion' => '9.2.2',
+            ],
             openapi: new OpenApiOperation(
                 summary: 'Update an employee.',
-                description: 'Updates the fields sent and returns the updated employee. The only SuperAdmin of the '
-                    . 'shop cannot be disabled or given another profile (422) from PrestaShop 9.2.2 '
-                    . '(PrestaShop/PrestaShop#43738). Before PrestaShop 9.2.2 '
-                    . '(PrestaShop/PrestaShop#43276), the core overwrites every field with the value of the request: '
-                    . 'send the whole representation (firstName, lastName, email, defaultPageId, languageId, profileId, '
-                    . 'shopIds, hasEnabledGravatar, enabled), a request without the email answers 500, and an '
-                    . 'unknown employeeId answers 500 or 422 instead of 404.',
+                description: 'Updates the fields sent, keeps the other ones, and returns the updated employee. The '
+                    . 'only SuperAdmin of the shop cannot be disabled or given another profile (422).',
             ),
         ),
         new CQRSUpdate(
@@ -149,8 +149,12 @@ class Employee
     #[ApiProperty(identifier: true)]
     public int $employeeId;
 
+    #[Assert\NotBlank(allowNull: true)]
+    #[Assert\Length(max: 255)]
     public string $firstName;
 
+    #[Assert\NotBlank(allowNull: true)]
+    #[Assert\Length(max: 255)]
     public string $lastName;
 
     // The core Email value object refuses an empty or too long address with an exception no status is mapped to
