@@ -46,6 +46,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSCreate(
             uriTemplate: '/catalog-price-rules',
+            experimentalOperation: true,
             validationContext: ['groups' => ['Default', 'Create']],
             CQRSCommand: AddCatalogPriceRuleCommand::class,
             CQRSQuery: GetCatalogPriceRuleForEditing::class,
@@ -62,6 +63,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSGet(
             uriTemplate: '/catalog-price-rules/{catalogPriceRuleId}',
+            experimentalOperation: true,
             requirements: ['catalogPriceRuleId' => '\d+'],
             CQRSQuery: GetCatalogPriceRuleForEditing::class,
             scopes: ['catalog_price_rule_read'],
@@ -69,6 +71,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/catalog-price-rules/{catalogPriceRuleId}',
+            experimentalOperation: true,
             requirements: ['catalogPriceRuleId' => '\d+'],
             validationContext: ['groups' => ['Default', 'Update']],
             CQRSCommand: EditCatalogPriceRuleCommand::class,
@@ -89,6 +92,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/catalog-price-rules/{catalogPriceRuleId}',
+            experimentalOperation: true,
             requirements: ['catalogPriceRuleId' => '\d+'],
             CQRSCommand: DeleteCatalogPriceRuleCommand::class,
             scopes: ['catalog_price_rule_write'],

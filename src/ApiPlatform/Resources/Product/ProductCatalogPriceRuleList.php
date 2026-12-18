@@ -39,6 +39,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSPaginate(
             uriTemplate: '/products/{productId}/catalog-price-rules',
+            experimentalOperation: true,
             requirements: ['productId' => '\d+'],
             CQRSQuery: GetCatalogPriceRuleListForProduct::class,
             scopes: ['catalog_price_rule_read'],

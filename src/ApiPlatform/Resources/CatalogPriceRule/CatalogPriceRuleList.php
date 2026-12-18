@@ -33,6 +33,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
     operations: [
         new PaginatedList(
             uriTemplate: '/catalog-price-rules',
+            experimentalOperation: true,
             scopes: ['catalog_price_rule_read'],
             ApiResourceMapping: self::MAPPING,
             gridDataFactory: 'prestashop.core.grid.data.factory.catalog_price_rule',

@@ -39,6 +39,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSDelete(
             uriTemplate: '/catalog-price-rules/bulk-delete',
+            experimentalOperation: true,
             CQRSCommand: BulkDeleteCatalogPriceRuleCommand::class,
             scopes: ['catalog_price_rule_write'],
             allowEmptyBody: false,
