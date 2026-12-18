@@ -26,11 +26,12 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShopBundle\ApiPlatform\Metadata\PositionCollection;
 use PrestaShopBundle\ApiPlatform\Metadata\UpdatePosition;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     operations: [
         new UpdatePosition(
-            uriTemplate: '/products/categories/{categoryId}/positions',
+            uriTemplate: '/categories/{categoryId}/products/positions',
             requirements: ['categoryId' => '\d+'],
             scopes: [
                 'product_write',
@@ -42,7 +43,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\UpdatePosition;
                 description: 'Moves the listed products of the category to their newPosition (the first position '
                     . 'is 1), the other products of the category are shifted. The products are listed in this order '
                     . 'by GET /products?orderBy=position&filters[id_category]={categoryId}. A product that is not in '
-                    . 'the category answers 400.',
+                    . 'the category answers 400, an empty list or an entry without productId or newPosition 422.',
             ),
         ),
     ],
@@ -51,6 +52,20 @@ class ProductPosition
 {
     public int $categoryId;
 
+    /**
+     * Validated here: the core position factory refuses a missing field with a PositionDataException the
+     * UpdatePositionProcessor doesn't turn into a 400, which would answer 500.
+     */
     #[PositionCollection(rowIdField: 'productId')]
+    #[Assert\NotBlank]
+    #[Assert\All([
+        new Assert\Collection(
+            fields: [
+                'productId' => [new Assert\NotNull(), new Assert\Type('integer'), new Assert\Positive()],
+                'newPosition' => [new Assert\NotNull(), new Assert\Type('integer')],
+            ],
+            allowExtraFields: true,
+        ),
+    ])]
     public array $positions;
 }

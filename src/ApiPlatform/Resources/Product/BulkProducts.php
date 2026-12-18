@@ -87,8 +87,11 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: ['product_write'],
             openapi: new OpenApiOperation(
                 summary: 'Delete several products.',
-                description: 'Deletes the listed products, in their order. An unknown product answers 404 and stops '
-                    . 'the deletion there: the products listed before it are deleted, the following ones are not.',
+                description: 'Deletes the listed products, in their order. In a single shop context, an unknown '
+                    . 'product answers 404 and stops the deletion there: the products listed before it are deleted, '
+                    . 'the following ones are not. In an all shops or shop group context, the core finds no shop to '
+                    . 'delete an unknown product from and skips it without error: the other products are deleted '
+                    . 'and the response is a 204.',
             ),
         ),
     ],
@@ -98,8 +101,10 @@ use Symfony\Component\Validator\Constraints as Assert;
         // The failed products of a bulk action: the product bulk exceptions don't implement the core
         // BulkCommandExceptionInterface, so they answer a 422 instead of the 207 detailing each product
         BulkProductException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
-        // The deletion of an unknown product fails on its shop association, an exception the bulk handler doesn't
-        // collect (it only collects the product exceptions): the bulk stops at that product
+        // In a single shop context, the deletion of an unknown product fails on its shop association, an exception
+        // the bulk handler doesn't collect (it only collects the product exceptions): the bulk stops at that product.
+        // In an all shops or shop group context, ProductDeleter::deleteByShopConstraint() gets no shop for an unknown
+        // product and returns without error (core behaviour, see the operation description)
         ShopAssociationNotFound::class => Response::HTTP_NOT_FOUND,
     ],
 )]

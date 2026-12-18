@@ -141,6 +141,12 @@ class ProductTagsEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['message' => 'This value should be of type string.'],
         ], $response);
+        // Null is refused at both levels: a null tag would be dropped by the core, clearing the tags of the language
+        $response = $this->partialUpdateItem('/products/' . $productId . '/tags', ['tags' => ['en-US' => [null]]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['message' => 'This value should not be null.'],
+        ], $response);
+        $this->partialUpdateItem('/products/' . $productId . '/tags', ['tags' => ['en-US' => null]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         // A tag refused by the core (no <>{} characters)
         $this->partialUpdateItem('/products/' . $productId . '/tags', ['tags' => ['en-US' => ['<b>bold</b>']]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);

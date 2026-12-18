@@ -104,7 +104,10 @@ class ProductAttachments
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank(groups: ['Update'])]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\NotNull(), new Assert\Type('integer'), new Assert\Positive()])]
+    // The core deletes the current associations before inserting the new ones, without transaction: a duplicate id
+    // fails the insert and leaves the product without attachments
+    #[Assert\Unique]
     // The mapping of the query result only fills the list when the product has attachments
     public ?array $attachmentIds = [];
 

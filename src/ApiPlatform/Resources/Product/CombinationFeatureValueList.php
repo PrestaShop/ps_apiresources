@@ -29,6 +29,7 @@ use PrestaShop\Module\APIResources\ApiPlatform\Metadata\CQRSDeleteCollection;
 use PrestaShop\Module\APIResources\ApiPlatform\Metadata\CQRSUpdateCollection;
 use PrestaShop\Module\APIResources\ApiPlatform\Resources\Product\Dto\CombinationFeatureValueInput;
 use PrestaShop\PrestaShop\Core\Domain\Feature\Exception\FeatureNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\Feature\Exception\FeatureValueConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Feature\Exception\FeatureValueNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Product\Combination\Exception\CombinationConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Product\Combination\Exception\CombinationNotFoundException;
@@ -124,6 +125,8 @@ use Symfony\Component\Validator\Constraints as Assert;
         FeatureValueNotFoundException::class => Response::HTTP_NOT_FOUND,
         InvalidAssociatedFeatureException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         DuplicateFeatureValueAssociationException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
+        // A custom value the core refuses, e.g. longer than 255 characters
+        FeatureValueConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class CombinationFeatureValueList

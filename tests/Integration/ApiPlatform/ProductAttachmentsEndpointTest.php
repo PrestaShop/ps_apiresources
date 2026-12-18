@@ -135,6 +135,14 @@ class ProductAttachmentsEndpointTest extends ApiTestCase
             ['propertyPath' => 'attachmentIds[0]', 'message' => 'This value should be of type integer.'],
             ['propertyPath' => 'attachmentIds[1]', 'message' => 'This value should be positive.'],
         ], $response);
+        $response = $this->updateItem($uri, ['attachmentIds' => [$attachmentId, null]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'attachmentIds[1]', 'message' => 'This value should not be null.'],
+        ], $response);
+        $response = $this->updateItem($uri, ['attachmentIds' => [$attachmentId, $attachmentId]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'attachmentIds', 'message' => 'This collection should contain only unique elements.'],
+        ], $response);
 
         // Unknown attachments and products
         $this->updateItem($uri, ['attachmentIds' => [$attachmentId, 999999]], ['product_write'], Response::HTTP_NOT_FOUND);

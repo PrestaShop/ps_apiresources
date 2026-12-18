@@ -150,6 +150,10 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
             ['featureId' => 1, 'featureValueId' => 3],
         ]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->updateItem($uri, ['featureValues' => [['featureId' => 1]]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        // A custom value longer than the 255 characters of the core (FeatureValueConstraintException)
+        $this->updateItem($uri, ['featureValues' => [
+            ['featureId' => 2, 'customValues' => ['en-US' => str_repeat('a', 256), 'fr-FR' => 'Valide']],
+        ]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         // The list and its items are validated before the command is built
         foreach ([[], ['featureValues' => null], ['featureValues' => []]] as $body) {

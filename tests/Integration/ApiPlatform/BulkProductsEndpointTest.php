@@ -81,13 +81,21 @@ class BulkProductsEndpointTest extends ApiTestCase
      */
     public function testBulkUpdateStatusWithErrors(array $productIds): void
     {
+        $products = [];
+        foreach ($productIds as $productId) {
+            $products[$productId] = $this->getItem('/products/' . $productId, ['product_read']);
+        }
+
         // An unknown product doesn't stop the others, the failure is reported once all the products are processed
         $this->partialUpdateItem('/products/bulk-update-status', [
             'productIds' => [$productIds[0], 999999],
             'enabled' => false,
         ], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->assertFalse($this->getItem('/products/' . $productIds[0], ['product_read'])['enabled']);
-        $this->assertTrue($this->getItem('/products/' . $productIds[1], ['product_read'])['enabled']);
+        $this->assertEquals(
+            array_replace($products[$productIds[0]], ['enabled' => false]),
+            $this->getItem('/products/' . $productIds[0], ['product_read'])
+        );
+        $this->assertEquals($products[$productIds[1]], $this->getItem('/products/' . $productIds[1], ['product_read']));
 
         $response = $this->partialUpdateItem('/products/bulk-update-status', ['productIds' => $productIds], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertValidationErrors([
@@ -102,19 +110,27 @@ class BulkProductsEndpointTest extends ApiTestCase
     public function testBulkDuplicate(array $productIds): void
     {
         $productsNumber = $this->countItems('/products', ['product_read']);
+        $sources = [];
+        foreach ($productIds as $productId) {
+            $sources[$productId] = $this->getItem('/products/' . $productId, ['product_read']);
+        }
 
         $this->assertNull($this->createItem('/products/bulk-duplicate', [
             'productIds' => $productIds,
         ], ['product_write'], Response::HTTP_NO_CONTENT));
         $this->assertEquals($productsNumber + 2, $this->countItems('/products', ['product_read']));
 
-        // Each copy is named after its source and disabled
-        foreach (['bulk product one', 'bulk product two'] as $name) {
-            $copies = $this->listItems('/products', ['product_read'], ['name' => 'copy of ' . $name]);
-            $this->assertEquals(1, $copies['totalItems']);
-            $this->assertSame('copy of ' . $name, $copies['items'][0]['name']);
-            $this->assertFalse($copies['items'][0]['enabled']);
-            $this->assertNotContains($copies['items'][0]['productId'], $productIds);
+        // Each copy is a disabled copy of its source, named after it, like POST /products/{productId}/duplicate
+        $copyIds = [];
+        foreach ($sources as $sourceId => $source) {
+            $copyName = 'copy of ' . $source['names']['en-US'];
+            $copies = $this->listCopies($copyName);
+            $this->assertCount(1, $copies['items']);
+            $copyId = $copies['items'][0]['productId'];
+            $this->assertNotContains($copyId, $productIds);
+            $this->assertEquals($this->expectedCopies($copyName, [$copyId]), $copies);
+            $this->assertCopyOf($source, $copyId);
+            $copyIds[$sourceId] = $copyId;
         }
 
         // An unknown product doesn't stop the others, the failure is reported once all the products are processed
@@ -122,6 +138,12 @@ class BulkProductsEndpointTest extends ApiTestCase
             'productIds' => [$productIds[0], 999999],
         ], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertEquals($productsNumber + 3, $this->countItems('/products', ['product_read']));
+        $copyName = 'copy of ' . $sources[$productIds[0]]['names']['en-US'];
+        $copies = $this->listCopies($copyName);
+        $this->assertCount(2, $copies['items']);
+        $newCopyId = $copies['items'][1]['productId'];
+        $this->assertEquals($this->expectedCopies($copyName, [$copyIds[$productIds[0]], $newCopyId]), $copies);
+        $this->assertCopyOf($sources[$productIds[0]], $newCopyId);
 
         $this->assertBulkIdsValidation('POST', '/products/bulk-duplicate');
         $this->assertEquals($productsNumber + 3, $this->countItems('/products', ['product_read']));
@@ -147,11 +169,72 @@ class BulkProductsEndpointTest extends ApiTestCase
         // exceptions, not the shop association failure of an unknown product
         $deletedProductId = $this->createProduct('bulk product three', 'produit groupe trois');
         $keptProductId = $this->createProduct('bulk product four', 'produit groupe quatre');
+        $keptProduct = $this->getItem('/products/' . $keptProductId, ['product_read']);
         $this->bulkDeleteItems('/products/bulk-delete', [
             'productIds' => [$deletedProductId, 999999, $keptProductId],
         ], ['product_write'], Response::HTTP_NOT_FOUND);
         $this->getItem('/products/' . $deletedProductId, ['product_read'], Response::HTTP_NOT_FOUND);
-        $this->getItem('/products/' . $keptProductId, ['product_read']);
+        $this->assertEquals($keptProduct, $this->getItem('/products/' . $keptProductId, ['product_read']));
+    }
+
+    /**
+     * The products named $copyName, the oldest first
+     */
+    private function listCopies(string $copyName): array
+    {
+        return $this->listItems('/products?orderBy=productId&sortOrder=asc', ['product_read'], ['name' => $copyName]);
+    }
+
+    /**
+     * The list of the copies named $copyName: new products are disabled, without price nor stock, in the default
+     * category of the shop
+     *
+     * @param int[] $copyIds
+     */
+    private function expectedCopies(string $copyName, array $copyIds): array
+    {
+        $expected = [
+            'totalItems' => count($copyIds),
+            'orderBy' => 'productId',
+            'sortOrder' => 'asc',
+            'limit' => 20,
+            'offset' => 0,
+            'filters' => ['name' => $copyName],
+            'items' => array_map(static fn (int $copyId): array => [
+                'productId' => $copyId,
+                'name' => $copyName,
+                'quantity' => 0,
+                'priceTaxExcluded' => 0.0,
+                'priceTaxIncluded' => 0.0,
+                'category' => 'Home',
+                'enabled' => false,
+            ], $copyIds),
+        ];
+        if (self::isVersionUnder('9.2.2')) {
+            // The first page has a null offset the serializer drops, PrestaShop 9.2.2 returns 0
+            unset($expected['offset']);
+        }
+
+        return $expected;
+    }
+
+    /**
+     * The copy is its source, disabled, with names and link rewrites prefixed with "copy of" in each language: the
+     * translation of the other languages depends on the installed language packs
+     */
+    private function assertCopyOf(array $source, int $copyId): void
+    {
+        $copy = $this->getItem('/products/' . $copyId, ['product_read']);
+        $this->assertSame('copy of ' . $source['names']['en-US'], $copy['names']['en-US']);
+        $this->assertSame('copy-of-' . $source['linkRewrites']['en-US'], $copy['linkRewrites']['en-US']);
+        $this->assertStringContainsString($source['names']['fr-FR'], $copy['names']['fr-FR']);
+        $this->assertStringContainsString($source['linkRewrites']['fr-FR'], $copy['linkRewrites']['fr-FR']);
+        $this->assertEquals(array_replace($source, [
+            'productId' => $copyId,
+            'enabled' => false,
+            'names' => $copy['names'],
+            'linkRewrites' => $copy['linkRewrites'],
+        ]), $copy);
     }
 
     private function assertBulkIdsValidation(string $method, string $uri, array $extraData = []): void
@@ -184,6 +267,7 @@ class BulkProductsEndpointTest extends ApiTestCase
             ],
         ], ['product_write']);
         $this->assertArrayHasKey('productId', $product);
+        $this->assertEquals($product, $this->getItem('/products/' . $product['productId'], ['product_read']));
 
         return $product['productId'];
     }

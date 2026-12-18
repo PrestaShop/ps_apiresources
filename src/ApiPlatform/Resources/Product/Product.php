@@ -140,6 +140,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             exceptionToStatus: [
                 ProductNotFoundException::class => Response::HTTP_NOT_FOUND,
+                // The product read back is not associated with the shop of the context, like the GET
+                ShopAssociationNotFound::class => Response::HTTP_NOT_FOUND,
                 ProductConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
                 // A product used in a pack cannot become a pack
                 InvalidProductTypeException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
@@ -236,9 +238,13 @@ class Product
     #[LocalizedValue]
     #[Assert\NotBlank(groups: ['SetTags'])]
     #[Assert\All(constraints: [
+        // Type skips null: the list of a language and its tags are NotNull too (an empty list stays valid, it
+        // removes the tags of its language)
         new Assert\Sequentially([
+            new Assert\NotNull(),
             new Assert\Type('array'),
             new Assert\All(constraints: [
+                new Assert\NotNull(),
                 new Assert\Type('string'),
             ]),
         ]),

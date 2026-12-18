@@ -36,6 +36,8 @@ use PrestaShop\PrestaShop\Core\Domain\Product\Pack\Command\RemoveAllProductsFrom
 use PrestaShop\PrestaShop\Core\Domain\Product\Pack\Command\SetPackProductsCommand;
 use PrestaShop\PrestaShop\Core\Domain\Product\Pack\Exception\ProductPackException;
 use PrestaShop\PrestaShop\Core\Domain\Product\Pack\Query\GetPackedProducts;
+use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\ShopAssociationNotFound;
+use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\ShopException;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGetCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -102,6 +104,11 @@ use Symfony\Component\Validator\Constraints as Assert;
         // A pack put in a pack, or a packed product the core fails to add
         ProductPackException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         CombinationConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
+        // The first matching class wins: ShopAssociationNotFound extends ShopException
+        ShopAssociationNotFound::class => Response::HTTP_NOT_FOUND,
+        // GetPackedProducts refuses a shop group context (InvalidShopConstraintException), the writes read the
+        // list back with it
+        ShopException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class ProductPackedProductList
