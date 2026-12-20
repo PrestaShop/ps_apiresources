@@ -64,3 +64,8 @@ parameters:
             message: "#Class .*Search\\\\Query\\\\GetIndexedProductsCount not found.#"
             identifier: class.notFound
             path: ../../src/ApiPlatform/Resources/SearchIndexation/SearchIndexation.php
+        # Business entity queries, exceptions, grid and filters are introduced in PrestaShop 9.3.
+        -
+            message: '#Class .*\\(BusinessEntity\\(Exception|Query)\\\w+|BusinessEntityGridDataFactory|BusinessEntityFilters) not found\.#'
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/BusinessEntity/
