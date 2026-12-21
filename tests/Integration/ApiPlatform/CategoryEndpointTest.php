@@ -329,6 +329,7 @@ class CategoryEndpointTest extends ApiTestCase
                 'en-US' => 'category-with-a-redirection',
                 'fr-FR' => 'categorie-avec-une-redirection',
             ],
+            'isActive' => true,
             'parentCategoryId' => 2,
             'redirectOption' => $redirectOption,
         ], ['category_write']);

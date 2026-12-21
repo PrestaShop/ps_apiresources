@@ -421,9 +421,10 @@ abstract class ApiTestCase extends SymfonyApiTestCase
         array $scopes,
         bool $zeroAllowed = false,
         bool $signChecked = true,
+        ?array $requestOptions = null,
     ): void {
         $invalidList = $signChecked ? [$zeroAllowed ? -1 : 0, '3abc'] : ['3abc'];
-        $response = $this->requestApi($httpMethod, $endPointUrl, [$field => $invalidList], $scopes, Response::HTTP_UNPROCESSABLE_ENTITY);
+        $response = $this->requestApi($httpMethod, $endPointUrl, [$field => $invalidList], $scopes, Response::HTTP_UNPROCESSABLE_ENTITY, $requestOptions);
 
         $listViolations = array_values(array_filter(
             $response,

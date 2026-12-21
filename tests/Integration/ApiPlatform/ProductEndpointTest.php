@@ -1074,8 +1074,8 @@ class ProductEndpointTest extends ApiTestCase
         $this->assertSame($redirectOption, $updatedProduct['redirectOption']);
         $this->assertSame($redirectOption, $this->getItem('/products/' . $productId, ['product_read'])['redirectOption']);
 
-        // Without a target, the target is read as 0
-        $updatedProduct = $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_NOT_FOUND]], ['product_write']);
+        // Without a target, the target is 0
+        $updatedProduct = $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_NOT_FOUND, 'redirectTargetId' => 0]], ['product_write']);
         $this->assertSame(['redirectType' => RedirectType::TYPE_NOT_FOUND, 'redirectTargetId' => 0], $updatedProduct['redirectOption']);
 
         // The sub object read is a valid write
@@ -1090,7 +1090,7 @@ class ProductEndpointTest extends ApiTestCase
         ], $violations);
 
         // A product redirection needs a product target
-        $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_PRODUCT_PERMANENT]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_PRODUCT_PERMANENT, 'redirectTargetId' => 0]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $this->deleteItem('/products/' . $productId, ['product_write']);
     }

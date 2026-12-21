@@ -439,6 +439,12 @@ class ProductMultiShopEndpointTest extends ApiTestCase
     public function testInvalidIntegerLists(): void
     {
         // The requests are refused by the validation, before any command: the fixture product 1 is never modified
-        $this->assertIntegerListRejected(Request::METHOD_PATCH, '/products/1/shops', 'associatedShopIds', ['product_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PATCH, '/products/1/shops', 'associatedShopIds', ['product_write'], requestOptions: [
+            'extra' => [
+                'parameters' => [
+                    'shopId' => self::DEFAULT_SHOP_ID,
+                ],
+            ],
+        ]);
     }
 }

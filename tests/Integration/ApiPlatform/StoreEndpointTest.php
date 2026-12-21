@@ -566,6 +566,9 @@ class StoreEndpointTest extends ApiTestCase
     {
         $this->assertIntegerListRejected(Request::METHOD_DELETE, '/stores/bulk-delete', 'storeIds', ['store_write']);
         $this->assertIntegerListRejected(Request::METHOD_PUT, '/stores/bulk-update-status', 'storeIds', ['store_write']);
-        $this->assertIntegerListRejected(Request::METHOD_POST, '/stores', 'shopIds', ['store_write']);
+        // The store commands exist from PrestaShop 9.3.0
+        if (self::isVersionAtLeast('9.3.0')) {
+            $this->assertIntegerListRejected(Request::METHOD_POST, '/stores', 'shopIds', ['store_write']);
+        }
     }
 }
