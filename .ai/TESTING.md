@@ -132,8 +132,18 @@ Static helpers available for additional setup (call from
 - Bulk operations: one 207 test per bulk command with an unknown id in
   the batch, through `bulkCommandItemsWithExpectedErrors()` (it asserts
   `errors` and expects 422 on cores before 9.1.2), or a whole-envelope
-  `assertEquals` when the type or the message matter; one 422 test with a
-  non-integer element (`["3abc"]` → `propertyPath` `countryIds[0]`).
+  `assertEquals` when the type or the message matter.
+- Integer lists: every integer list of a write operation (bulk ids,
+  `shopIds`, associations) is tested in its own endpoint test, in a
+  `testInvalidIntegerLists()` method calling
+  `assertIntegerListRejected($method, $uri, $field, $scopes)` once per
+  operation and list (`zeroAllowed: true` where the list takes `0`). It
+  sends `[0, "3abc"]` and expects exactly one violation per element,
+  which proves the `Sequentially` of `ERRORS.md` → "Validation" (a
+  second `should be positive` on `[1]` means a plain
+  `All([Type, Positive])`). An existing `assertValidationErrors()` that
+  already expects the single type violation of a list covers it
+  (`CountryEndpointTest`, `CmsPageEndpointTest`).
 - A bug fix comes with a test that fails without the fix (revert it to
   check).
 - A write test verifies the effect, not only the status: the entity is

@@ -574,6 +574,10 @@ examples: [`MULTISHOP.md`](./MULTISHOP.md).
 
   This is enforced by the `ApiResourcePropertyTypeRule` PHPStan rule in
   CI.
+- Every integer list (`@var int[]`) of a writable resource validates each
+  element with `All([Sequentially([Type('integer'), Positive])])`
+  ([`ERRORS.md`](./ERRORS.md) → "Validation"), enforced by the
+  `ApiResourceIntegerListRule` PHPStan rule.
 - Don't add an endpoint serving data another endpoint already serves to
   the same caller — a functional duplicate: `GetCountryRequiredFields`
   repeats two fields of `GET /countries/{countryId}`, `GetProductIsEnabled`

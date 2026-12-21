@@ -33,6 +33,9 @@ Read when an operation receives a file: a `File` property, a
   the bracket syntax (`delays[en-US]=…`, `zones[]=1`) on every core; a
   part holding a JSON array or object (`legends={"en-US":"…"}`, the
   Swagger UI encoding) is decoded from 9.2.0.
+- An integer list sent as form fields arrives as strings (`zones[]=1`):
+  its element constraint is `Type(['integer', 'digit'])`, not
+  `Type('integer')` (`ERRORS.md` → "Validation", `Carrier`).
 - A boolean form field is sent as `1` / `0`, the accepted compromise: a
   form value is coerced, not parsed, so a `false` string would read as
   true. Tests send `1` / `0`.
