@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -242,5 +243,10 @@ class ImageTypeEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'image', 'message' => 'The value you selected is not a valid choice.'],
         ], $validationErrors);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/image-types/bulk-delete', 'imageTypeIds', ['image_type_write']);
     }
 }

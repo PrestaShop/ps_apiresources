@@ -408,6 +408,26 @@ abstract class ApiTestCase extends SymfonyApiTestCase
         return new UploadedFile($tmpUploadedImagePath, basename($assetFilePath));
     }
 
+    /**
+     * Sends [0, "3abc"] as the integer list $field ([-1, "3abc"] when 0 is allowed) and expects one violation
+     * per element, the type checked before the sign (.ai/ERRORS.md, "Validation"). The violations of the other
+     * fields of the payload are ignored.
+     */
+    protected function assertIntegerListRejected(string $httpMethod, string $endPointUrl, string $field, array $scopes, bool $zeroAllowed = false): void
+    {
+        $response = $this->requestApi($httpMethod, $endPointUrl, [$field => [$zeroAllowed ? -1 : 0, '3abc']], $scopes, Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $listViolations = array_values(array_filter(
+            $response,
+            static fn (array $violation): bool => str_starts_with($violation['propertyPath'], $field . '[')
+        ));
+        $this->assertCount(2, $listViolations, sprintf('%s %s: one violation per invalid element of %s: %s', $httpMethod, $endPointUrl, $field, var_export($listViolations, true)));
+        $this->assertSame($field . '[0]', $listViolations[0]['propertyPath']);
+        $this->assertSame($zeroAllowed ? 'This value should be either positive or zero.' : 'This value should be positive.', $listViolations[0]['message']);
+        $this->assertSame($field . '[1]', $listViolations[1]['propertyPath']);
+        $this->assertStringStartsWith('This value should be of type ', $listViolations[1]['message']);
+    }
+
     protected function assertValidationErrors(array $expectedErrors, array $responseErrors): void
     {
         foreach ($responseErrors as $errorDetail) {

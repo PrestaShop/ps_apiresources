@@ -26,6 +26,7 @@ namespace PsApiResourcesTest\Integration\ApiPlatform;
 use PrestaShop\Module\APIResources\ApiPlatform\Resources\Carrier\Carrier;
 use PrestaShop\PrestaShop\Core\Domain\Carrier\ValueObject\OutOfRangeBehavior;
 use PrestaShop\PrestaShop\Core\Domain\Carrier\ValueObject\ShippingMethod;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\LanguageResetter;
@@ -669,5 +670,12 @@ class CarrierEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'logo', 'message' => 'Please upload a valid jpeg file'],
         ], $validationErrorsResponse);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/carriers', 'associatedGroupIds', ['carrier_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/carriers', 'zones', ['carrier_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/carriers', 'associatedShopIds', ['carrier_write']);
     }
 }

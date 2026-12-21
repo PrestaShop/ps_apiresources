@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -1291,5 +1292,13 @@ class CustomerEndpointTest extends ApiTestCase
         $this->assertEquals($customerId, $updatedCustomer['customerId']);
 
         return $customerId;
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/customers/bulk-disable', 'customerIds', ['customer_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/customers/bulk-enable', 'customerIds', ['customer_write']);
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/customers/bulk-delete', 'customerIds', ['customer_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/customers', 'groupIds', ['customer_write']);
     }
 }

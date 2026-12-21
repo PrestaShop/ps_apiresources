@@ -314,4 +314,11 @@ class CategoryEndpointTest extends ApiTestCase
 
         return [$cat1['categoryId'], $cat2['categoryId']];
     }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/categories/bulk-delete/associate_and_disable', 'categoryIds', ['category_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/categories/bulk-update-status', 'categoryIds', ['category_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/categories', 'shopIds', ['category_write']);
+    }
 }

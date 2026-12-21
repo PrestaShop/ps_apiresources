@@ -29,6 +29,7 @@ use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductCondition;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductType;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductVisibility;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\RedirectType;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\Resetter\ProductResetter;
 
@@ -1055,5 +1056,11 @@ class ProductEndpointTest extends ApiTestCase
         $this->assertTrue(file_exists($imageFilePath));
 
         return md5_file($imageFilePath);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        // The requests are refused by the validation, before any command: the fixture product 1 is never modified
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/products/1/categories', 'categoryIds', ['product_write']);
     }
 }

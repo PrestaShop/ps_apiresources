@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\LanguageResetter;
@@ -336,5 +337,10 @@ class TitleEndpointTest extends ApiTestCase
         }
 
         $this->assertEquals(2, $this->countItems('/titles', ['title_read']));
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/titles/bulk-delete', 'titleIds', ['title_write']);
     }
 }

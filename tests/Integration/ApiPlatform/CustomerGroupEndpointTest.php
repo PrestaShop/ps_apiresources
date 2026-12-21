@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
 use Group;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -365,5 +366,10 @@ class CustomerGroupEndpointTest extends ApiTestCase
         $this->deleteItem('/customers/groups/' . $customerGroupId, ['customer_group_write']);
         // Fetching the item returns a 404 indicatjng it no longer exists
         $this->getItem('/customers/groups/' . $customerGroupId, ['customer_group_read'], Response::HTTP_NOT_FOUND);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/customers/groups', 'shopIds', ['customer_group_write']);
     }
 }

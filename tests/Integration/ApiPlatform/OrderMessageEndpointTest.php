@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\LanguageResetter;
@@ -211,5 +212,10 @@ class OrderMessageEndpointTest extends ApiTestCase
         $list = $this->listItems('/order-messages', ['order_message_read']);
         $this->assertGreaterThanOrEqual(1, $list['totalItems']);
         $this->assertContains($orderMessageId, array_column($list['items'], 'orderMessageId'));
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/order-messages/bulk-delete', 'orderMessageIds', ['order_message_write']);
     }
 }

@@ -652,4 +652,12 @@ class CountryEndpointTest extends ApiTestCase
 
         return $expected;
     }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/countries', 'shopIds', ['country_write']);
+        if (self::isVersionAtLeast('9.2.0')) {
+            $this->assertIntegerListRejected(Request::METHOD_PUT, '/countries/bulk-update-zone', 'countryIds', ['country_write']);
+        }
+    }
 }

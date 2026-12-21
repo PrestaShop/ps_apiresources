@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -497,5 +498,10 @@ class AddressEndpointTest extends ApiTestCase
 
         // Use the createItem method but expect it to fail with validation error
         $this->createItem('/addresses/customers', $invalidData, ['address_write'], 422);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/addresses/bulk-delete', 'addressIds', ['address_write']);
     }
 }
