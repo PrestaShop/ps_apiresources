@@ -99,7 +99,7 @@ class CarrierEndpointTest extends ApiTestCase
             'free' => false,
             'shippingMethod' => ShippingMethod::BY_PRICE,
             'rangeBehavior' => OutOfRangeBehavior::USE_HIGHEST_RANGE,
-            'zones' => [1],
+            'zoneIds' => [1],
             'associatedShopIds' => [1],
             'maxWidth' => 0,
             'maxHeight' => 0,
@@ -291,7 +291,7 @@ class CarrierEndpointTest extends ApiTestCase
                     'free' => '0',
                     'shippingMethod' => (string) ShippingMethod::BY_PRICE,
                     'rangeBehavior' => (string) OutOfRangeBehavior::USE_HIGHEST_RANGE,
-                    'zones' => ['1'],
+                    'zoneIds' => ['1'],
                     'associatedShopIds' => ['1'],
                 ],
                 'files' => [
@@ -320,7 +320,7 @@ class CarrierEndpointTest extends ApiTestCase
                 'free' => false,
                 'shippingMethod' => ShippingMethod::BY_PRICE,
                 'rangeBehavior' => OutOfRangeBehavior::USE_HIGHEST_RANGE,
-                'zones' => [1],
+                'zoneIds' => [1],
                 'associatedShopIds' => [1],
                 'maxWidth' => 0,
                 'maxHeight' => 0,
@@ -423,7 +423,7 @@ class CarrierEndpointTest extends ApiTestCase
             'trackingUrl' => 'http://example.com/@',
             'enabled' => true,
             'associatedGroupIds' => [1, 2, 3],
-            'zones' => [1],
+            'zoneIds' => [1],
         ];
     }
 
@@ -489,7 +489,7 @@ class CarrierEndpointTest extends ApiTestCase
     {
         $invalidPayload = array_merge($this->getCreatePayload(), [
             'name' => '',
-            'zones' => [],
+            'zoneIds' => [],
         ]);
         $validationErrorsResponse = $this->createItem(
             '/carriers',
@@ -501,8 +501,8 @@ class CarrierEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'name', 'message' => 'This value should not be blank.'],
             ['propertyPath' => 'name', 'message' => 'This value is too short. It should have 1 character or more.'],
-            ['propertyPath' => 'zones', 'message' => 'This value should not be blank.'],
-            ['propertyPath' => 'zones', 'message' => 'This collection should contain 1 element or more.'],
+            ['propertyPath' => 'zoneIds', 'message' => 'This value should not be blank.'],
+            ['propertyPath' => 'zoneIds', 'message' => 'This collection should contain 1 element or more.'],
         ], $validationErrorsResponse);
     }
 
@@ -587,7 +587,7 @@ class CarrierEndpointTest extends ApiTestCase
         $this->markTestSkippedByMinVersion('9.2.0');
 
         $invalidPayload = array_merge($this->getCreatePayload(), [
-            'zones' => [999999],
+            'zoneIds' => [999999],
         ]);
         $this->createItem('/carriers', $invalidPayload, ['carrier_write'], Response::HTTP_NOT_FOUND);
     }
@@ -615,7 +615,7 @@ class CarrierEndpointTest extends ApiTestCase
 
         $this->createItem(
             '/carriers/' . $carrierId,
-            ['zones' => [999999]],
+            ['zoneIds' => [999999]],
             ['carrier_write'],
             Response::HTTP_NOT_FOUND
         );
@@ -658,7 +658,7 @@ class CarrierEndpointTest extends ApiTestCase
                     'free' => '0',
                     'shippingMethod' => (string) ShippingMethod::BY_PRICE,
                     'rangeBehavior' => (string) OutOfRangeBehavior::USE_HIGHEST_RANGE,
-                    'zones' => ['1'],
+                    'zoneIds' => ['1'],
                     'associatedShopIds' => ['1'],
                 ],
                 'files' => [
@@ -675,7 +675,7 @@ class CarrierEndpointTest extends ApiTestCase
     public function testInvalidIntegerLists(): void
     {
         $this->assertIntegerListRejected(Request::METHOD_POST, '/carriers', 'associatedGroupIds', ['carrier_write']);
-        $this->assertIntegerListRejected(Request::METHOD_POST, '/carriers', 'zones', ['carrier_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/carriers', 'zoneIds', ['carrier_write']);
         $this->assertIntegerListRejected(Request::METHOD_POST, '/carriers', 'associatedShopIds', ['carrier_write']);
     }
 }

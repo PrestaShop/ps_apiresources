@@ -88,7 +88,7 @@ class ProductCarrierEndpointTest extends ApiTestCase
             'free' => false,
             'shippingMethod' => 2,
             'rangeBehavior' => 0,
-            'zones' => [1],
+            'zoneIds' => [1],
             'associatedShopIds' => [1],
         ], ['carrier_write']);
         $carrierId = $carrier['carrierId'];

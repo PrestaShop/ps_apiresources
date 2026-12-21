@@ -165,7 +165,7 @@ class CarrierListEndpointTest extends ApiTestCase
             'free' => false,
             'shippingMethod' => ShippingMethod::BY_PRICE,
             'rangeBehavior' => OutOfRangeBehavior::USE_HIGHEST_RANGE,
-            'zones' => [1],
+            'zoneIds' => [1],
             'associatedShopIds' => [1],
         ], ['carrier_write']);
 
