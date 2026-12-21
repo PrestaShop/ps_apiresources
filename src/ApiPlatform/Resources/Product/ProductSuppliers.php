@@ -122,7 +122,7 @@ class ProductSuppliers
         'example' => [1],
     ])]
     #[Assert\NotBlank(groups: ['SetSuppliers'])]
-    #[Assert\All([new Assert\Positive()], groups: ['SetSuppliers'])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()], groups: ['SetSuppliers'])])]
     public array $supplierIds;
 
     /**

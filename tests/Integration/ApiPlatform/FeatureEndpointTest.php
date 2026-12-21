@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -201,5 +202,11 @@ class FeatureEndpointTest extends ApiTestCase
                 'message' => 'This value should not be blank.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/features/bulk-delete', 'featureIds', ['feature_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/features', 'shopIds', ['feature_write']);
     }
 }

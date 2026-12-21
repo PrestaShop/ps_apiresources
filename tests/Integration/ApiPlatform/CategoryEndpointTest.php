@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use PrestaShop\PrestaShop\Core\Domain\Category\ValueObject\RedirectType;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
@@ -313,5 +314,59 @@ class CategoryEndpointTest extends ApiTestCase
         ], ['category_write']);
 
         return [$cat1['categoryId'], $cat2['categoryId']];
+    }
+
+    public function testRedirectOption(): void
+    {
+        // The type and the target are written and read as the same sub object
+        $redirectOption = ['redirectType' => RedirectType::TYPE_PERMANENT, 'redirectTargetId' => 2];
+        $category = $this->createItem('/categories', [
+            'names' => [
+                'en-US' => 'Category with a redirection',
+                'fr-FR' => 'Catégorie avec une redirection',
+            ],
+            'linkRewrites' => [
+                'en-US' => 'category-with-a-redirection',
+                'fr-FR' => 'categorie-avec-une-redirection',
+            ],
+            'isActive' => true,
+            'parentCategoryId' => 2,
+            'redirectOption' => $redirectOption,
+        ], ['category_write']);
+        $categoryId = $category['categoryId'];
+        $this->assertSame($redirectOption, $category['redirectOption']);
+        $this->assertSame($redirectOption, $this->getItem('/categories/' . $categoryId, ['category_read'])['redirectOption']);
+
+        // The 404 type ignores the target, read as 0
+        $updatedCategory = $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_NOT_FOUND, 'redirectTargetId' => 2]], ['category_write']);
+        $this->assertSame(['redirectType' => RedirectType::TYPE_NOT_FOUND, 'redirectTargetId' => 0], $updatedCategory['redirectOption']);
+
+        // The sub object read is a valid write
+        $readCategory = $this->getItem('/categories/' . $categoryId, ['category_read']);
+        $updatedCategory = $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => $readCategory['redirectOption']], ['category_write']);
+        $this->assertSame($readCategory['redirectOption'], $updatedCategory['redirectOption']);
+
+        // The type is required with the target, and must be a known one
+        $violations = $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => ['redirectTargetId' => 2]], ['category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'redirectOption.redirectType', 'message' => 'This value should not be null.'],
+        ], $violations);
+        $violations = $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => ['redirectType' => 'invalid-redirect']], ['category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'redirectOption.redirectType', 'message' => 'The value you selected is not a valid choice.'],
+        ], $violations);
+
+        // The target category must exist, and the 410 type takes no target
+        $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_PERMANENT, 'redirectTargetId' => 999999]], ['category_write'], Response::HTTP_NOT_FOUND);
+        $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_GONE, 'redirectTargetId' => 2]], ['category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->deleteItem('/categories/' . $categoryId . '/associate_and_disable', ['category_write']);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/categories/bulk-delete/associate_and_disable', 'categoryIds', ['category_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/categories/bulk-update-status', 'categoryIds', ['category_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/categories', 'shopIds', ['category_write']);
     }
 }

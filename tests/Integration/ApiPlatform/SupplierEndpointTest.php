@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -953,5 +954,11 @@ class SupplierEndpointTest extends ApiTestCase
                 'message' => 'This value should not be null.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/suppliers/bulk-delete', 'supplierIds', ['supplier_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/suppliers', 'shopIds', ['supplier_write']);
     }
 }

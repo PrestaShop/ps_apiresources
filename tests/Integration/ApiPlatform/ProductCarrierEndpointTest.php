@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductType;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\LanguageResetter;
@@ -87,7 +88,7 @@ class ProductCarrierEndpointTest extends ApiTestCase
             'free' => false,
             'shippingMethod' => 2,
             'rangeBehavior' => 0,
-            'zones' => [1],
+            'zoneIds' => [1],
             'associatedShopIds' => [1],
         ], ['carrier_write']);
         $carrierId = $carrier['carrierId'];
@@ -161,5 +162,11 @@ class ProductCarrierEndpointTest extends ApiTestCase
         $this->updateItem('/products/99999999/carriers', [
             'carrierReferenceIds' => [$fixtures['carrierId']],
         ], ['product_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        // The requests are refused by the validation, before any command: the fixture product 1 is never modified
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/products/1/carriers', 'carrierReferenceIds', ['product_write']);
     }
 }

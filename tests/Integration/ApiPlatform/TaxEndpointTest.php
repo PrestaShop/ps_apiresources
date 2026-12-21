@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -370,5 +371,11 @@ class TaxEndpointTest extends ApiTestCase
                 'message' => 'This value should not be null.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/taxes/bulk-delete', 'taxIds', ['tax_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/taxes/bulk-set-status', 'taxIds', ['tax_write']);
     }
 }

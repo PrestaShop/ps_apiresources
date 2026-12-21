@@ -93,7 +93,8 @@ Copy the canonical test `.ai/TESTING.md` → "Canonical tests" names and adapt i
 that section. What the test must cover (whole-response assertions, both languages on every localized
 field, fixtures through the API, the error cases, the lists, the version skips) and the helpers of
 `ApiTestCase` are in `.ai/TESTING.md`; the parent class already prepares the languages and the API
-clients, the test class never repeats that setup.
+clients, the test class never repeats that setup. Every integer list of a write operation gets its
+`assertIntegerListRejected()` call in `testInvalidIntegerLists()` (`.ai/TESTING.md`, the "Integer lists" item).
 
 ## Step 6: Write the files
 

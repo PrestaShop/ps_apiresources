@@ -33,8 +33,13 @@ automated review (§5).
      nothing about its behaviour.
    - On that reference, read the domain context of each entity of the PR (`.ai/Domain/{Domain}/CONTEXT.md`,
      when the core has one) and the Admin API context (`.ai/Component/AdminAPI/CONTEXT.md`) before the
-     classes of step 3: the domain rules and the core infrastructure the findings rely on.
-3. **Open the core classes before writing a finding about a field, a type, a nullability, a mapping or an
+     classes of step 4: the domain rules and the core infrastructure the findings rely on.
+3. **Read and write share one contract.** Every writable field has the name and the shape the GET response
+   gives it (`CONTEXT.md`, "Property naming"): a field renamed or reshaped on one side only, a write-only sub
+   object, or a field returned but silently ignored on write is a 🟠 Should fix, a 🔴 Blocker on a new endpoint.
+   Parameters coupled by a multi-parameter setter are one sub object on both sides (`CONTEXT.md`, the multi-parameter
+   setter items), never flat fields on read.
+4. **Open the core classes before writing a finding about a field, a type, a nullability, a mapping or an
    exception.** For each resource of the diff:
    - the command: constructor parameters (names, types, defaults, nullability), setters, multi-parameter
      setters, the exceptions its value objects throw (`{Entity}Id` → `{Entity}ConstraintException`,
@@ -57,9 +62,9 @@ automated review (§5).
    Mappings are resolved **by name**: a property named like the query-result field or the constructor
    parameter needs no mapping entry. Verify the real hierarchy of an exception before saying it is
    unmapped (`CustomerException` is not `CustomerConstraintException`).
-4. **Compare the documentation with the behaviour** (§1 C): the generated OpenAPI is part of the
+5. **Compare the documentation with the behaviour** (§1 C): the generated OpenAPI is part of the
    contract. A mismatch between the schema and the real payload is a finding even when the code works.
-5. **One finding per comment**: the rule (the `CONTEXT.md` section), the evidence (core class and line, or
+6. **One finding per comment**: the rule (the `CONTEXT.md` section), the evidence (core class and line, or
    the payload), the fix. Severity in §3. No praise, no restating the diff.
 
 ## 1. Checks
@@ -116,7 +121,12 @@ restates a rule: when a line below and the section disagree, the section wins an
   skipped: every validation group a constraint names is activated by the `validationContext` of an
   operation (a `groups: ['Update']` without it never runs, the PATCH answers 500), and the exception map
   compared in both directions with what is thrown — thrown but unmapped, mapped but never thrown. On a
-  bulk id list, review the constraint set, not only the status it produces.
+  bulk id list, review the constraint set, not only the status it produces. Every integer list of a
+  writable resource carries `All([Sequentially([Type, ...])])`, `Positive` after the type on an id list,
+  its groups on `Sequentially` (`ERRORS.md` → "Validation"); the PHPStan rule checks its shape on the
+  `Ids` suffix, the review checks that a list of ids is named `{entities}Ids` (an id list named otherwise
+  escapes the sign check) and the variant (`PositiveOrZero`, `digit` on multipart) against the core and the `assertIntegerListRejected()` call of
+  the endpoint test (`TESTING.md`).
 
 ### E. Tests
 

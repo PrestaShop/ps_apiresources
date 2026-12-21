@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -559,5 +560,15 @@ class StoreEndpointTest extends ApiTestCase
     private function getStateId(string $isoCode): int
     {
         return (int) \Db::getInstance()->getValue('SELECT id_state FROM `' . _DB_PREFIX_ . 'state` WHERE iso_code = "' . pSQL($isoCode) . '"');
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/stores/bulk-delete', 'storeIds', ['store_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/stores/bulk-update-status', 'storeIds', ['store_write']);
+        // The store commands exist from PrestaShop 9.3.0
+        if (self::isVersionAtLeast('9.3.0')) {
+            $this->assertIntegerListRejected(Request::METHOD_POST, '/stores', 'shopIds', ['store_write']);
+        }
     }
 }

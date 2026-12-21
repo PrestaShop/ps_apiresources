@@ -71,6 +71,29 @@ A payload that follows the documentation never produces a 500 or a 400:
   (`Choice`, `TypedRegex`, `Length`, `Positive` skip `null`: only
   `NotNull` / `NotBlank` / `DefaultLanguage` catch it).
 - `Assert\All` + `Assert\Collection` (or a DTO) on nested arrays.
+- Every integer list (`@var int[]`) of a resource with a write operation
+  validates each element with
+  `#[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), ...])])]`:
+  the commands and value objects cast each element with `(int)`, so an
+  unchecked `"3abc"` silently acts on entity 3 (or answers 500 when the
+  cast fails). An **id list** (named `{entities}Ids`: bulk ids, `shopIds`,
+  associations) checks the sign after the type,
+  `Sequentially([new Assert\Type('integer'), new Assert\Positive()])`;
+  any other integer list (quantities, offsets) sets the bounds its
+  domain needs (`Range`, nothing when negative values are valid), the
+  type check stays. `Sequentially` stops at the first violation of an
+  element: since symfony/validator 6.4.53 `Positive` also reports a
+  non-numeric string, and a plain `All([Type, Positive])` answers two
+  violations for the same element. Variants: `PositiveOrZero` where the
+  core gives `0` a meaning (`TaxRule::$stateIds`, all states);
+  `Type(['integer', 'digit'])` on a multipart operation, whose form
+  values are strings (`Carrier`, see [`UPLOAD.md`](./UPLOAD.md)).
+  Validation groups go on `Sequentially`,
+  never on `All`: `All([...], groups: [...])` around `Sequentially`
+  throws a `ConstraintDefinitionException` when the metadata loads, and
+  every operation of the class answers 500. Enforced by the
+  `ApiResourceIntegerListRule` PHPStan rule, tested by
+  `assertIntegerListRejected()` in the endpoint test (`TESTING.md`).
 - `Choice` built from the core constants (a literal list for backed
   enums, since a `\ValueError` cannot be mapped).
 - The map also covers the exceptions thrown while the command or its
@@ -100,11 +123,8 @@ A payload that follows the documentation never produces a 500 or a 400:
 
 ## Bulk operations
 
-- Bulk id lists carry `#[Assert\NotBlank]` and
-  `#[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]`:
-  the bulk commands cast each element with `(int)`, so an unvalidated
-  `["3abc"]` silently acts on entity 3 (`Positive` alone does not reject
-  it, `"3abc" > 0` is true). Bulk string identifiers carry `NotBlank` +
+- Bulk id lists carry `#[Assert\NotBlank]` and the integer list
+  constraint of "Validation" above. Bulk string identifiers carry `NotBlank` +
   `Count(min: 1)` + `All([Type('string'), NotBlank, Length(max: …)])`.
   `NotBlank` and `Count(min: 1)` together are the prescription, not a
   redundancy.

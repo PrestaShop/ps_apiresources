@@ -26,6 +26,7 @@ use PrestaShop\Module\APIResources\ApiPlatform\Resources\ExtraPropertyDefinition
 use PrestaShop\PrestaShop\Core\ExtraProperty\Definition\ExtraPropertyDefinition;
 use PrestaShop\PrestaShop\Core\ExtraProperty\Definition\ExtraPropertyDefinitionRepositoryInterface;
 use PrestaShop\PrestaShop\Core\ExtraProperty\Definition\ExtraPropertyRegistryInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -490,5 +491,11 @@ class ExtraPropertyDefinitionEndpointTest extends ApiTestCase
         ));
 
         return (int) $count > 0;
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/extra-property-definitions/bulk-delete', 'extraPropertyDefinitionIds', ['extra_property_definition_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/extra-property-definitions', 'shopIds', ['extra_property_definition_write']);
     }
 }
