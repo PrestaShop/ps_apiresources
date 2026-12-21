@@ -276,6 +276,7 @@ or `is` prefix, `enabled` for a status, the mappings instead of
 | Rule                                          | Correct                  | Wrong                          |
 |-----------------------------------------------|--------------------------|--------------------------------|
 | Identifier — domain name + `Id`, with `#[ApiProperty(identifier: true)]` | `$contactId` | `$id` |
+| Reference to another entity — its domain name + `Id`, a list + `Ids` (the PHPStan rule of integer lists keys on the suffix) | `$defaultCategoryId`, `$zoneIds`, `$shopIds` | `$defaultCategory`, `$zones` |
 | Boolean — no `is` prefix                      | `$enabled`, `$ready`     | `$isEnabled`, `$isReady`       |
 | Status uses `enabled`, not `active` / `status`| `$enabled`               | `$active`, `$status`           |
 | Localized fields — no `localized` prefix      | `$names`                 | `$localizedNames`              |
@@ -575,7 +576,8 @@ examples: [`MULTISHOP.md`](./MULTISHOP.md).
   This is enforced by the `ApiResourcePropertyTypeRule` PHPStan rule in
   CI.
 - Every integer list (`@var int[]`) of a writable resource validates each
-  element with `All([Sequentially([Type('integer'), Positive])])`
+  element with `All([Sequentially([Type('integer'), ...])])`, plus
+  `Positive` on an id list (`{entities}Ids`)
   ([`ERRORS.md`](./ERRORS.md) → "Validation"), enforced by the
   `ApiResourceIntegerListRule` PHPStan rule.
 - Don't add an endpoint serving data another endpoint already serves to

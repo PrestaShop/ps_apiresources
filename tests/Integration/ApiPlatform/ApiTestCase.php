@@ -410,22 +410,33 @@ abstract class ApiTestCase extends SymfonyApiTestCase
 
     /**
      * Sends [0, "3abc"] as the integer list $field ([-1, "3abc"] when 0 is allowed) and expects one violation
-     * per element, the type checked before the sign (.ai/ERRORS.md, "Validation"). The violations of the other
-     * fields of the payload are ignored.
+     * per element, the type checked before the sign (.ai/ERRORS.md, "Validation"). A list whose sign is not
+     * checked (not an id list, negative values allowed) sends ["3abc"] and expects the type violation only.
+     * The violations of the other fields of the payload are ignored.
      */
-    protected function assertIntegerListRejected(string $httpMethod, string $endPointUrl, string $field, array $scopes, bool $zeroAllowed = false): void
-    {
-        $response = $this->requestApi($httpMethod, $endPointUrl, [$field => [$zeroAllowed ? -1 : 0, '3abc']], $scopes, Response::HTTP_UNPROCESSABLE_ENTITY);
+    protected function assertIntegerListRejected(
+        string $httpMethod,
+        string $endPointUrl,
+        string $field,
+        array $scopes,
+        bool $zeroAllowed = false,
+        bool $signChecked = true,
+    ): void {
+        $invalidList = $signChecked ? [$zeroAllowed ? -1 : 0, '3abc'] : ['3abc'];
+        $response = $this->requestApi($httpMethod, $endPointUrl, [$field => $invalidList], $scopes, Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $listViolations = array_values(array_filter(
             $response,
             static fn (array $violation): bool => str_starts_with($violation['propertyPath'], $field . '[')
         ));
-        $this->assertCount(2, $listViolations, sprintf('%s %s: one violation per invalid element of %s: %s', $httpMethod, $endPointUrl, $field, var_export($listViolations, true)));
-        $this->assertSame($field . '[0]', $listViolations[0]['propertyPath']);
-        $this->assertSame($zeroAllowed ? 'This value should be either positive or zero.' : 'This value should be positive.', $listViolations[0]['message']);
-        $this->assertSame($field . '[1]', $listViolations[1]['propertyPath']);
-        $this->assertStringStartsWith('This value should be of type ', $listViolations[1]['message']);
+        $this->assertCount(count($invalidList), $listViolations, sprintf('%s %s: one violation per invalid element of %s: %s', $httpMethod, $endPointUrl, $field, var_export($listViolations, true)));
+        if ($signChecked) {
+            $this->assertSame($field . '[0]', $listViolations[0]['propertyPath']);
+            $this->assertSame($zeroAllowed ? 'This value should be either positive or zero.' : 'This value should be positive.', $listViolations[0]['message']);
+        }
+        $typeViolation = $listViolations[count($invalidList) - 1];
+        $this->assertSame(sprintf('%s[%d]', $field, count($invalidList) - 1), $typeViolation['propertyPath']);
+        $this->assertStringStartsWith('This value should be of type ', $typeViolation['message']);
     }
 
     protected function assertValidationErrors(array $expectedErrors, array $responseErrors): void

@@ -137,7 +137,8 @@ Static helpers available for additional setup (call from
   `shopIds`, associations) is tested in its own endpoint test, in a
   `testInvalidIntegerLists()` method calling
   `assertIntegerListRejected($method, $uri, $field, $scopes)` once per
-  operation and list (`zeroAllowed: true` where the list takes `0`). It
+  operation and list (`zeroAllowed: true` where the list takes `0`,
+  `signChecked: false` on a list that is not an id list). It
   sends `[0, "3abc"]` and expects exactly one violation per element,
   which proves the `Sequentially` of `ERRORS.md` → "Validation" (a
   second `should be positive` on `[1]` means a plain

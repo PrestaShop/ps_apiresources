@@ -28,6 +28,7 @@ use PhpParser\Node\Attribute;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
@@ -36,9 +37,11 @@ use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * Requires every integer list (`@var int[]`) of an #[ApiResource] with a write operation to validate
- * each element with Assert\All([new Assert\Sequentially([new Assert\Type(...), new Assert\Positive()])]).
+ * each element with Assert\All([new Assert\Sequentially([new Assert\Type('integer'), ...])]): the type
+ * includes `integer` (`['integer', 'digit']` on multipart). An id list (named `...Ids`) also checks the
+ * sign after the type, Positive or PositiveOrZero; any other integer list chooses its own bounds.
  *
- * The commands cast the ids with (int), so an unchecked "3abc" acts on entity 3. Sequentially stops at
+ * The commands cast the values with (int), so an unchecked "3abc" acts on entity 3. Sequentially stops at
  * the type violation: since symfony/validator 6.4.53 Positive also reports a non-numeric string, and a
  * plain list would answer both violations. Validation groups go on Sequentially, not on All: a nested
  * composite already holds the Default group, and All refuses it when its own groups differ.
@@ -78,9 +81,11 @@ final class ApiResourceIntegerListRule implements Rule
             $all = $this->findAttribute($property->attrGroups, 'All');
             $sequentially = $all ? $this->getSequentially($all) : null;
 
-            if (null === $sequentially || !$this->checksTypeThenSign($sequentially)) {
+            $constraints = $sequentially ? $this->getConstraints($sequentially) : [];
+            $typeIndex = $this->indexOf($constraints, fn (New_ $constraint): bool => $this->isIntegerType($constraint));
+            if (null === $typeIndex) {
                 $errors[] = RuleErrorBuilder::message(sprintf(
-                    'Integer list $%s must validate each element with #[Assert\All([new Assert\Sequentially([new Assert\Type(\'integer\'), new Assert\Positive()])])].',
+                    'Integer list $%s must validate each element with #[Assert\All([new Assert\Sequentially([new Assert\Type(\'integer\'), ...])])].',
                     $propertyName
                 ))
                     ->identifier('apiResource.integerListConstraint')
@@ -88,6 +93,17 @@ final class ApiResourceIntegerListRule implements Rule
                     ->build();
 
                 continue;
+            }
+
+            $signIndex = $this->indexOf($constraints, fn (New_ $constraint): bool => $this->isNamed($constraint, 'Positive') || $this->isNamed($constraint, 'PositiveOrZero'));
+            if (str_ends_with($propertyName, 'Ids') && (null === $signIndex || $signIndex < $typeIndex)) {
+                $errors[] = RuleErrorBuilder::message(sprintf(
+                    'Id list $%s must check the sign of each element after its type: new Assert\Positive() (or PositiveOrZero when the core gives 0 a meaning) in Assert\Sequentially.',
+                    $propertyName
+                ))
+                    ->identifier('apiResource.idListSign')
+                    ->line($property->getStartLine())
+                    ->build();
             }
 
             if (null !== $this->getNamedArgument($all->args, 'groups')) {
@@ -136,23 +152,59 @@ final class ApiResourceIntegerListRule implements Rule
         return $nested instanceof New_ && $this->isNamed($nested, 'Sequentially') ? $nested : null;
     }
 
-    private function checksTypeThenSign(New_ $sequentially): bool
+    /**
+     * @return list<New_>
+     */
+    private function getConstraints(New_ $sequentially): array
     {
         $constraints = $this->getNamedArgument($sequentially->args, 'constraints') ?? ($sequentially->args[0] ?? null);
         if (!$constraints instanceof Arg || !$constraints->value instanceof Array_) {
+            return [];
+        }
+
+        $list = [];
+        foreach ($constraints->value->items as $item) {
+            if ($item?->value instanceof New_) {
+                $list[] = $item->value;
+            }
+        }
+
+        return $list;
+    }
+
+    /**
+     * @param list<New_> $constraints
+     * @param callable(New_): bool $matches
+     */
+    private function indexOf(array $constraints, callable $matches): ?int
+    {
+        foreach ($constraints as $index => $constraint) {
+            if ($matches($constraint)) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    private function isIntegerType(New_ $constraint): bool
+    {
+        if (!$this->isNamed($constraint, 'Type')) {
             return false;
         }
 
-        $typeChecked = false;
-        foreach ($constraints->value->items as $item) {
-            $constraint = $item?->value;
-            if (!$constraint instanceof New_) {
-                continue;
-            }
-            if ($this->isNamed($constraint, 'Type')) {
-                $typeChecked = true;
-            } elseif ($this->isNamed($constraint, 'Positive') || $this->isNamed($constraint, 'PositiveOrZero')) {
-                return $typeChecked;
+        $type = $this->getNamedArgument($constraint->args, 'type') ?? ($constraint->args[0] ?? null);
+        if (!$type instanceof Arg) {
+            return false;
+        }
+        if ($type->value instanceof String_) {
+            return 'integer' === $type->value->value;
+        }
+        if ($type->value instanceof Array_) {
+            foreach ($type->value->items as $item) {
+                if ($item?->value instanceof String_ && 'integer' === $item->value->value) {
+                    return true;
+                }
             }
         }
 

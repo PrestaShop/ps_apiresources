@@ -72,18 +72,23 @@ A payload that follows the documentation never produces a 500 or a 400:
   `NotNull` / `NotBlank` / `DefaultLanguage` catch it).
 - `Assert\All` + `Assert\Collection` (or a DTO) on nested arrays.
 - Every integer list (`@var int[]`) of a resource with a write operation
-  carries
-  `#[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]`,
-  bulk ids, `shopIds` and association lists alike: the commands and
-  value objects cast each element with `(int)`, so an unchecked `"3abc"`
-  silently acts on entity 3 (or answers 500 when the cast fails).
-  `Sequentially` stops at the first violation of an element: since
-  symfony/validator 6.4.53 `Positive` also reports a non-numeric string,
-  and a plain `All([Type, Positive])` answers two violations for the same
-  element. Variants: `PositiveOrZero` where the core gives `0` a meaning
-  (`TaxRule::$stateIds`, all states); `Type(['integer', 'digit'])` on a
-  multipart operation, whose form values are strings (`Carrier`, see
-  [`UPLOAD.md`](./UPLOAD.md)). Validation groups go on `Sequentially`,
+  validates each element with
+  `#[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), ...])])]`:
+  the commands and value objects cast each element with `(int)`, so an
+  unchecked `"3abc"` silently acts on entity 3 (or answers 500 when the
+  cast fails). An **id list** (named `{entities}Ids`: bulk ids, `shopIds`,
+  associations) checks the sign after the type,
+  `Sequentially([new Assert\Type('integer'), new Assert\Positive()])`;
+  any other integer list (quantities, offsets) sets the bounds its
+  domain needs (`Range`, nothing when negative values are valid), the
+  type check stays. `Sequentially` stops at the first violation of an
+  element: since symfony/validator 6.4.53 `Positive` also reports a
+  non-numeric string, and a plain `All([Type, Positive])` answers two
+  violations for the same element. Variants: `PositiveOrZero` where the
+  core gives `0` a meaning (`TaxRule::$stateIds`, all states);
+  `Type(['integer', 'digit'])` on a multipart operation, whose form
+  values are strings (`Carrier`, see [`UPLOAD.md`](./UPLOAD.md)).
+  Validation groups go on `Sequentially`,
   never on `All`: `All([...], groups: [...])` around `Sequentially`
   throws a `ConstraintDefinitionException` when the metadata loads, and
   every operation of the class answers 500. Enforced by the

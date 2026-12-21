@@ -117,9 +117,10 @@ restates a rule: when a line below and the section disagree, the section wins an
   operation (a `groups: ['Update']` without it never runs, the PATCH answers 500), and the exception map
   compared in both directions with what is thrown — thrown but unmapped, mapped but never thrown. On a
   bulk id list, review the constraint set, not only the status it produces. Every integer list of a
-  writable resource carries `All([Sequentially([Type, Positive])])`, its groups on `Sequentially`
-  (`ERRORS.md` → "Validation"); the PHPStan rule checks its shape, the review checks the variant
-  (`PositiveOrZero`, `digit` on multipart) against the core and the `assertIntegerListRejected()` call of
+  writable resource carries `All([Sequentially([Type, ...])])`, `Positive` after the type on an id list,
+  its groups on `Sequentially` (`ERRORS.md` → "Validation"); the PHPStan rule checks its shape on the
+  `Ids` suffix, the review checks that a list of ids is named `{entities}Ids` (an id list named otherwise
+  escapes the sign check) and the variant (`PositiveOrZero`, `digit` on multipart) against the core and the `assertIntegerListRejected()` call of
   the endpoint test (`TESTING.md`).
 
 ### E. Tests

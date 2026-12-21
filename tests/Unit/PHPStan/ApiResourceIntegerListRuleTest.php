@@ -31,7 +31,8 @@ use PsApiResourcesTest\PHPStan\ApiResourceIntegerListRule;
  */
 final class ApiResourceIntegerListRuleTest extends RuleTestCase
 {
-    private const CONSTRAINT_MESSAGE = 'Integer list $%s must validate each element with #[Assert\All([new Assert\Sequentially([new Assert\Type(\'integer\'), new Assert\Positive()])])].';
+    private const CONSTRAINT_MESSAGE = 'Integer list $%s must validate each element with #[Assert\All([new Assert\Sequentially([new Assert\Type(\'integer\'), ...])])].';
+    private const SIGN_MESSAGE = 'Id list $%s must check the sign of each element after its type: new Assert\Positive() (or PositiveOrZero when the core gives 0 a meaning) in Assert\Sequentially.';
 
     protected function getRule(): Rule
     {
@@ -55,6 +56,10 @@ final class ApiResourceIntegerListRuleTest extends RuleTestCase
                     'Integer list $groupedAllIds: put the validation groups on Assert\Sequentially, not on Assert\All (All refuses the Default group of the nested composite).',
                     78,
                 ],
+                [sprintf(self::CONSTRAINT_MESSAGE, 'stringTypedIds'), 84],
+                [sprintf(self::SIGN_MESSAGE, 'unsignedIds'), 90],
+                [sprintf(self::SIGN_MESSAGE, 'signBeforeTypeIds'), 96],
+                [sprintf(self::CONSTRAINT_MESSAGE, 'uncheckedDeltas'), 116],
             ]
         );
     }

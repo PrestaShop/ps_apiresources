@@ -79,6 +79,43 @@ class IntegerLists
     public array $groupedAllIds;
 
     /**
+     * @var int[]
+     */
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('string'), new Assert\Positive()])])]
+    public array $stringTypedIds;
+
+    /**
+     * @var int[]
+     */
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer')])])]
+    public array $unsignedIds;
+
+    /**
+     * @var int[]
+     */
+    #[Assert\All([new Assert\Sequentially([new Assert\Positive(), new Assert\Type('integer')])])]
+    public array $signBeforeTypeIds;
+
+    /**
+     * Not an id list: negative values are valid, the sign is not required
+     *
+     * @var int[]
+     */
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer')])])]
+    public array $deltas;
+
+    /**
+     * @var int[]
+     */
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Range(min: -10, max: 10)])])]
+    public array $offsets;
+
+    /**
+     * @var int[]
+     */
+    public array $uncheckedDeltas;
+
+    /**
      * @var string[]
      */
     public array $names;
