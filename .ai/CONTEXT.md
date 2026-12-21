@@ -387,15 +387,11 @@ public array $validOrders;
   never flat fields next to it. The same goes for a value object with
   several constructor parameters (`Category` `RedirectOption`).
 - The keys of such a sub object follow the naming rules (`redirectTargetId`
-  for the `$redirectTarget` id parameter). The core calls the setter with
-  the keys as named arguments, and a mapping copies without removing: a
-  renamed key is rebuilt under a key matching no setter, then copied over
-  the sub object, which drops the API key:
-  `'[redirectOption][redirectType]' => '[coreRedirectOption][redirectType]'`,
-  `'[redirectOption][redirectTargetId]' => '[coreRedirectOption][redirectTarget]'`,
-  `'[coreRedirectOption]' => '[redirectOption]'` (the mappings run in
-  order; a temporary key named after the setter, `_redirectOption`, is
-  passed to it).
+  for the `$redirectTarget` id parameter), mapped key by key inside the sub
+  object: `'[redirectOption][redirectTargetId]' => '[redirectOption][redirectTarget]'`.
+  A mapping copies without removing, the API key stays in the sub object:
+  the core passes the setter only its own parameters from 9.2.3, and
+  documents the renamed key in the OpenAPI schema.
 
 Real example: `src/ApiPlatform/Resources/Customer/CustomerDetails.php`
 with `src/ApiPlatform/Resources/Customer/Dto/`.

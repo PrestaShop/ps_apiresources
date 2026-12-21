@@ -205,11 +205,7 @@ class Category
     ];
 
     public const COMMAND_MAPPING = [
-        // Rebuilt under a temporary key then copied back: a mapping copies, the redirectTargetId left in the
-        // sub object would reach the core as an unknown parameter
-        '[redirectOption][redirectType]' => '[coreRedirectOption][redirectType]',
-        '[redirectOption][redirectTargetId]' => '[coreRedirectOption][redirectTarget]',
-        '[coreRedirectOption]' => '[redirectOption]',
+        '[redirectOption][redirectTargetId]' => '[redirectOption][redirectTarget]',
         '[names]' => '[localizedNames]',
         '[enabled]' => '[isEnabled]',
         '[descriptions]' => '[localizedDescriptions]',
