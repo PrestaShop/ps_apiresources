@@ -27,10 +27,15 @@ jobs:
           # 9.0.3 doesn't support PHP 8.5
           - php: '8.5'
             prestashop_version: '9.0.3'
+          # develop is tested on PHP 8.6, its latest version, like the core
+          - php: '8.5'
+            prestashop_version: 'develop'
         include:
           # Since 8.4 is the boundary gor 9.0.3 it should be included despite the dynamic matrix
           - php: '8.4'
             prestashop_version: '9.0.3'
+          - php: '8.6'
+            prestashop_version: 'develop'
       fail-fast: false
     steps:
       - name: Checkout Module
