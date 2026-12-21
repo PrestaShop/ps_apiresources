@@ -310,7 +310,7 @@ class Store
         'example' => [1, 3],
     ])]
     #[Assert\NotBlank(allowNull: true)]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     /**

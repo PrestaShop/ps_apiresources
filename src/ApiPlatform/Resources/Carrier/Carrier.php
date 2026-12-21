@@ -181,6 +181,7 @@ class Carrier
      */
     #[Assert\NotBlank(groups: ['Create'])]
     #[Assert\Count(min: 1)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type(['integer', 'digit']), new Assert\Positive()])])]
     public array $associatedGroupIds;
 
     public bool $additionalHandlingFee;
@@ -211,6 +212,7 @@ class Carrier
      */
     #[Assert\NotBlank(groups: ['Create'])]
     #[Assert\Count(min: 1)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type(['integer', 'digit']), new Assert\Positive()])])]
     public array $zones;
 
     /**
@@ -222,6 +224,7 @@ class Carrier
      */
     #[Assert\NotBlank(groups: ['Create'])]
     #[Assert\Count(min: 1)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type(['integer', 'digit']), new Assert\Positive()])])]
     public array $associatedShopIds;
 
     public int $ordersCount;

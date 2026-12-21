@@ -121,10 +121,10 @@ class ShopProductImages
     #[Assert\All([
         new Assert\Collection(
             fields: [
-                'shopId' => [new Assert\NotBlank(), new Assert\Type('integer'), new Assert\Positive()],
+                'shopId' => new Assert\Sequentially([new Assert\NotBlank(), new Assert\Type('integer'), new Assert\Positive()]),
                 'imageIds' => [
                     new Assert\Type('array'),
-                    new Assert\All([new Assert\NotBlank(), new Assert\Type('integer'), new Assert\Positive()]),
+                    new Assert\All([new Assert\Sequentially([new Assert\NotBlank(), new Assert\Type('integer'), new Assert\Positive()])]),
                 ],
                 // Accepted so a response can be sent back as is, but ignored and left out of the input schema
                 'coverImageId' => new Assert\Optional(),

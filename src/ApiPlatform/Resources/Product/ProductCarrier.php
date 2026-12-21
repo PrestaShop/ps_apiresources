@@ -85,6 +85,7 @@ class ProductCarrier
      */
     #[Assert\NotNull]
     #[ApiProperty(openapiContext: ['example' => [1, 2]])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public ?array $carrierReferenceIds = null;
 
     /**

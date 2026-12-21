@@ -212,6 +212,7 @@ class Product
      * @var int[]
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $carrierReferenceIds;
 
     #[Assert\Choice(choices: DeliveryTimeNoteType::ALLOWED_TYPES)]
@@ -312,6 +313,7 @@ class Product
      * @var int[]
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     #[ApiProperty(openapiContext: [

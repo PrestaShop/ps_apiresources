@@ -62,6 +62,6 @@ class ProductShops extends Product
      * @var int[]
      */
     #[Assert\NotBlank]
-    #[Assert\All([new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $associatedShopIds;
 }

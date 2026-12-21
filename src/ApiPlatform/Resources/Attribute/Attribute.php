@@ -110,6 +110,7 @@ class Attribute
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank(allowNull: true)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     public const QUERY_MAPPING = [

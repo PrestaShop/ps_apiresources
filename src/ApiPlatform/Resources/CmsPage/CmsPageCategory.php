@@ -216,7 +216,7 @@ class CmsPageCategory
     #[Assert\NotBlank(groups: ['Create'])]
     // An empty list would be ignored by the handler: refused like in the back office form
     #[Assert\NotBlank(allowNull: true, groups: ['Update'])]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     /**
