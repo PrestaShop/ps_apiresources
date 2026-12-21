@@ -104,7 +104,10 @@ class ProductEndpointTest extends ApiTestCase
             'en-US' => '',
             'fr-FR' => '',
         ],
-        'redirectType' => RedirectType::TYPE_DEFAULT,
+        'redirectOption' => [
+            'redirectType' => RedirectType::TYPE_DEFAULT,
+            'redirectTargetId' => 0,
+        ],
         'packStockType' => PackStockType::STOCK_TYPE_DEFAULT,
         'outOfStockType' => OutOfStockType::OUT_OF_STOCK_DEFAULT,
         'quantity' => 0,
@@ -463,7 +466,7 @@ class ProductEndpointTest extends ApiTestCase
             // Multi-parameters setter
             'redirectOption' => [
                 'redirectType' => RedirectType::TYPE_CATEGORY_PERMANENT,
-                'redirectTarget' => 1,
+                'redirectTargetId' => 1,
             ],
         ];
 
@@ -479,11 +482,6 @@ class ProductEndpointTest extends ApiTestCase
             'unitPriceTaxIncluded' => 5.2,
             'unitPriceRatio' => 2.0,
         ] + $updateProductData + self::$defaultProductData;
-
-        // Redirect options are passed as a sub object but they are returned independently when product is read
-        unset($expectedUpdateProduct['redirectOption']);
-        $expectedUpdateProduct['redirectType'] = RedirectType::TYPE_CATEGORY_PERMANENT;
-        $expectedUpdateProduct['redirectTarget'] = 1;
 
         $this->assertEquals($expectedUpdateProduct, $updatedProduct);
         // Now check the result when we GET the product
@@ -914,7 +912,7 @@ class ProductEndpointTest extends ApiTestCase
         $validationErrorsResponse = $this->partialUpdateItem('/products/' . $productId, [
             'visibility' => 'everywhere',
             'condition' => 'broken',
-            'redirectType' => 'invalid-redirect',
+            'redirectOption' => ['redirectType' => 'invalid-redirect'],
             'minimalQuantity' => -3,
             'reference' => 'invalid > reference',
             'mpn' => str_repeat('m', 41),
@@ -937,7 +935,7 @@ class ProductEndpointTest extends ApiTestCase
                 'message' => 'The value you selected is not a valid choice.',
             ],
             [
-                'propertyPath' => 'redirectType',
+                'propertyPath' => 'redirectOption.redirectType',
                 'message' => 'The value you selected is not a valid choice.',
             ],
             [
@@ -1056,6 +1054,45 @@ class ProductEndpointTest extends ApiTestCase
         $this->assertTrue(file_exists($imageFilePath));
 
         return md5_file($imageFilePath);
+    }
+
+    public function testRedirectOption(): void
+    {
+        $product = $this->createItem('/products', [
+            'type' => ProductType::TYPE_STANDARD,
+            'names' => [
+                'en-US' => 'product with a redirection',
+                'fr-FR' => 'produit avec une redirection',
+            ],
+        ], ['product_write']);
+        $productId = $product['productId'];
+        $this->assertSame(['redirectType' => RedirectType::TYPE_DEFAULT, 'redirectTargetId' => 0], $product['redirectOption']);
+
+        // The type and the target are written and read as the same sub object
+        $redirectOption = ['redirectType' => RedirectType::TYPE_CATEGORY_PERMANENT, 'redirectTargetId' => 2];
+        $updatedProduct = $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => $redirectOption], ['product_write']);
+        $this->assertSame($redirectOption, $updatedProduct['redirectOption']);
+        $this->assertSame($redirectOption, $this->getItem('/products/' . $productId, ['product_read'])['redirectOption']);
+
+        // Without a target, the target is read as 0
+        $updatedProduct = $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_NOT_FOUND]], ['product_write']);
+        $this->assertSame(['redirectType' => RedirectType::TYPE_NOT_FOUND, 'redirectTargetId' => 0], $updatedProduct['redirectOption']);
+
+        // The sub object read is a valid write
+        $readProduct = $this->getItem('/products/' . $productId, ['product_read']);
+        $updatedProduct = $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => $readProduct['redirectOption']], ['product_write']);
+        $this->assertSame($readProduct['redirectOption'], $updatedProduct['redirectOption']);
+
+        // The type is required with the target
+        $violations = $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => ['redirectTargetId' => 2]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'redirectOption.redirectType', 'message' => 'This value should not be null.'],
+        ], $violations);
+
+        // A product redirection needs a product target
+        $this->partialUpdateItem('/products/' . $productId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_PRODUCT_PERMANENT]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->deleteItem('/products/' . $productId, ['product_write']);
     }
 
     public function testInvalidIntegerLists(): void

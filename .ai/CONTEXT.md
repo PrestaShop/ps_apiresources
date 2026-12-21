@@ -286,7 +286,7 @@ or `is` prefix, `enabled` for a status, the mappings instead of
 | API names, never database columns             | `$customerId`, `$firstName`, `$companyName`, `$defaultGroupId` | `$id_customer`, `$firstname`, `$company` |
 | Flags are real booleans                       | `public bool $enabled`   | `public int $active` (a `0`/`1` tiny int) |
 | Legacy rows flattened in an array — rebuilt in camelCase with `@index` mappings | `'[rows][@index][id_order]' => '[orders][@index][orderId]'` | `id_order` leaking in the payload |
-| Response keys are the create payload keys     | `names` in, `names` out  | `localizedNames` in, `names` out |
+| Same contract in read and write: the keys and the shape of a GET response are the ones of the create and update payloads, so a GET body edited and sent back is a valid write | `names` in, `names` out; `redirectOption: {redirectType, redirectTargetId}` in and out | `localizedNames` in, `names` out; a sub object on write and flat fields on read |
 
 A nullable property is nullable only when the core can return `null`
 for it (check the handler, not just the query result signature). A
@@ -381,6 +381,21 @@ public array $validOrders;
   violation on the API field (`reductionAmount.amount`), a 400 before. The property
   description says what `null` does and which fields are required beyond
   the signature (`currencyId` when `0` throws), for the older cores too.
+  The setter couples its parameters, so the read gives the same sub
+  object, filled by the query mapping
+  (`'[productSeoOptions][redirectType]' => '[redirectOption][redirectType]'`),
+  never flat fields next to it. The same goes for a value object with
+  several constructor parameters (`Category` `RedirectOption`).
+- The keys of such a sub object follow the naming rules (`redirectTargetId`
+  for the `$redirectTarget` id parameter). The core calls the setter with
+  the keys as named arguments, and a mapping copies without removing: a
+  renamed key is rebuilt under a key matching no setter, then copied over
+  the sub object, which drops the API key:
+  `'[redirectOption][redirectType]' => '[coreRedirectOption][redirectType]'`,
+  `'[redirectOption][redirectTargetId]' => '[coreRedirectOption][redirectTarget]'`,
+  `'[coreRedirectOption]' => '[redirectOption]'` (the mappings run in
+  order; a temporary key named after the setter, `_redirectOption`, is
+  passed to it).
 
 Real example: `src/ApiPlatform/Resources/Customer/CustomerDetails.php`
 with `src/ApiPlatform/Resources/Customer/Dto/`.
@@ -709,10 +724,14 @@ for the patterns above:
 - **Nullable DTOs of multi-parameter setters** (`minimumAmount`,
   `reductionAmount`, their required fields in the description) —
   `src/ApiPlatform/Resources/Discount/Discount.php` with
-  `src/ApiPlatform/Resources/Discount/Dto/`, the only resource using the
-  pattern; an experimental domain still evolving, copy the two properties
-  and their DTOs, not the resource (`productConditions` keeps the legacy
-  hand-written schema: a DTO list filled from a query needs 9.2.2).
+  `src/ApiPlatform/Resources/Discount/Dto/`; an experimental domain still
+  evolving, copy the two properties and their DTOs, not the resource
+  (`productConditions` keeps the legacy hand-written schema: a DTO list
+  filled from a query needs 9.2.2).
+- **Coupled parameters with a renamed key, same sub object in read and
+  write** (`redirectOption`) — `Product` and `Category` with
+  `ProductRedirectOption` / `CategoryRedirectOption`: the query mapping
+  fills the sub object, the command mapping rebuilds the core parameters.
 - **Exception mapping** — see [`ERRORS.md`](./ERRORS.md) (`OrderReturn`).
 - **Shop association** — see [`MULTISHOP.md`](./MULTISHOP.md)
   (`CustomerGroup`, `Product`, `CombinationList`).

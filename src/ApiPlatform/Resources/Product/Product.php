@@ -25,6 +25,7 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Product;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use PrestaShop\Decimal\DecimalNumber;
+use PrestaShop\Module\APIResources\ApiPlatform\Resources\Product\Dto\ProductRedirectOption;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\DefaultLanguage;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
 use PrestaShop\PrestaShop\Core\Domain\Product\Command\AddProductCommand;
@@ -42,7 +43,6 @@ use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\Isbn;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductCondition;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductType;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductVisibility;
-use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\RedirectType;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\Reference;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\Upc;
 use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\ShopAssociationNotFound;
@@ -245,10 +245,9 @@ class Product
     ])]
     public array $linkRewrites;
 
-    #[Assert\Choice(choices: RedirectType::AVAILABLE_REDIRECT_TYPES)]
-    public string $redirectType;
-
-    public ?int $redirectTarget = null;
+    #[ApiProperty(openapiContext: ['description' => 'Redirection when the product is not displayed: redirectType and redirectTargetId are set together, redirectTargetId 0 when there is no target.'])]
+    #[Assert\Valid]
+    public ProductRedirectOption $redirectOption;
 
     #[Assert\Choice(choices: PackStockType::ALLOWED_PACK_STOCK_TYPES)]
     public int $packStockType;
@@ -381,8 +380,8 @@ class Product
         '[productSeoOptions][localizedMetaTitles]' => '[metaTitles]',
         '[productSeoOptions][localizedMetaDescriptions]' => '[metaDescriptions]',
         '[productSeoOptions][localizedLinkRewrites]' => '[linkRewrites]',
-        '[productSeoOptions][redirectType]' => '[redirectType]',
-        '[productSeoOptions][redirectTarget][id]' => '[redirectTarget]',
+        '[productSeoOptions][redirectType]' => '[redirectOption][redirectType]',
+        '[productSeoOptions][redirectTarget][id]' => '[redirectOption][redirectTargetId]',
         '[stockInformation][packStockType]' => '[packStockType]',
         '[stockInformation][outOfStockType]' => '[outOfStockType]',
         '[stockInformation][quantity]' => '[quantity]',
@@ -411,6 +410,11 @@ class Product
     ];
 
     public const UPDATE_MAPPING = [
+        // Rebuilt under a temporary key then copied back: a mapping copies, the redirectTargetId left in the
+        // sub object would reach the core as an unknown parameter
+        '[redirectOption][redirectType]' => '[coreRedirectOption][redirectType]',
+        '[redirectOption][redirectTargetId]' => '[coreRedirectOption][redirectTarget]',
+        '[coreRedirectOption]' => '[redirectOption]',
         '[_context][shopConstraint]' => '[shopConstraint]',
         '[type]' => '[productType]',
         '[enabled]' => '[active]',

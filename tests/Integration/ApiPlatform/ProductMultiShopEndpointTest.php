@@ -109,7 +109,10 @@ class ProductMultiShopEndpointTest extends ApiTestCase
             'en-US' => 'product-name',
             'fr-FR' => 'nom-produit',
         ],
-        'redirectType' => 'default',
+        'redirectOption' => [
+            'redirectType' => 'default',
+            'redirectTargetId' => 0,
+        ],
         'packStockType' => 3,
         'outOfStockType' => 2,
         'quantity' => 0,
