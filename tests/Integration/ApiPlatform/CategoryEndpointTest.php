@@ -356,6 +356,10 @@ class CategoryEndpointTest extends ApiTestCase
             ['propertyPath' => 'redirectOption.redirectType', 'message' => 'The value you selected is not a valid choice.'],
         ], $violations);
 
+        // The target category must exist, and the 410 type takes no target
+        $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_PERMANENT, 'redirectTargetId' => 999999]], ['category_write'], Response::HTTP_NOT_FOUND);
+        $this->partialUpdateItem('/categories/' . $categoryId, ['redirectOption' => ['redirectType' => RedirectType::TYPE_GONE, 'redirectTargetId' => 2]], ['category_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
         $this->deleteItem('/categories/' . $categoryId . '/associate_and_disable', ['category_write']);
     }
 

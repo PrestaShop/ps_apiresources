@@ -36,7 +36,7 @@ class CategoryRedirectOption
     public string $redirectType;
 
     /**
-     * Id of the target category, 0 for none (ignored by the 404 and 410 types).
+     * Id of the target category, 0 for none (ignored by the 404 type, must be 0 with the 410 type).
      */
     #[Assert\PositiveOrZero]
     public int $redirectTargetId = 0;
