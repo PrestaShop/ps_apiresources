@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
 use Group;
+use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Exception\CannotDeleteGroupException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
@@ -175,9 +176,11 @@ class CustomerGroupEndpointTest extends ApiTestCase
     {
         $defaultGroupId = (int) \Configuration::get('PS_CUSTOMER_GROUP');
 
-        // The core refuses a default group from PrestaShop 9.3.0; before, the legacy model throws an exception
-        // the core does not map: the request answers 500 and the group is not deleted either
-        $expectedStatus = self::isVersionAtLeast('9.3.0') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_INTERNAL_SERVER_ERROR;
+        // The error code exists on the cores that refuse a default group; on the others, the legacy model throws an
+        // exception the core does not map: the request answers 500 and the group is not deleted either
+        $expectedStatus = defined(CannotDeleteGroupException::class . '::GROUP_USED_AS_DEFAULT')
+            ? Response::HTTP_UNPROCESSABLE_ENTITY
+            : Response::HTTP_INTERNAL_SERVER_ERROR;
         $this->deleteItem('/customers/groups/' . $defaultGroupId, ['customer_group_write'], $expectedStatus);
         // The fixture has no French name (group_lang is restored after the language is added), and the US
         // localization pack of the test shop displays the prices of the default groups tax excluded
