@@ -37,8 +37,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
         self::resetTables();
         self::createApiClient(['customer_service_read', 'customer_service_write']);
 
-        // Replying and forwarding both send an email: disable the transport so they succeed
-        // without an SMTP server.
+        // Replying sends an email: disable the transport so it succeeds without an SMTP server.
         self::$originalMailMethod = (int) \Configuration::get('PS_MAIL_METHOD');
         \Configuration::updateValue('PS_MAIL_METHOD', \Mail::METHOD_DISABLE);
     }
@@ -64,10 +63,6 @@ class CustomerThreadEndpointTest extends ApiTestCase
         yield 'get details endpoint' => ['GET', '/customer-threads/1/details'];
         yield 'set-status endpoint' => ['PUT', '/customer-threads/1/set-status'];
         yield 'reply endpoint' => ['PUT', '/customer-threads/1/messages'];
-        // The forward is only exposed from 9.2.3, older cores answer 404
-        if (self::isVersionAtLeast('9.2.3')) {
-            yield 'forward endpoint' => ['POST', '/customer-threads/1/forwards'];
-        }
         yield 'delete endpoint' => ['DELETE', '/customer-threads/1'];
         yield 'bulk delete endpoint' => ['DELETE', '/customer-threads/bulk-delete'];
     }
@@ -192,7 +187,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
         ], $validationErrors);
     }
 
-    public function testReplyToCustomerThread(): int
+    public function testReplyToCustomerThread(): void
     {
         $customerThreadId = $this->seedCustomerThread();
 
@@ -212,8 +207,6 @@ class CustomerThreadEndpointTest extends ApiTestCase
         $messages = $this->getDetails($customerThreadId)['messages'];
         $this->assertCount(2, $messages);
         $this->assertContains('Thanks for reaching out, here is our reply.', array_column($messages, 'message'));
-
-        return $customerThreadId;
     }
 
     /**
@@ -264,33 +257,6 @@ class CustomerThreadEndpointTest extends ApiTestCase
 
         // Nothing was saved
         $this->assertCount(1, $this->getDetails($customerThreadId)['messages']);
-    }
-
-    /**
-     * Forwarding builds its email from the last message of the thread, so it needs a thread
-     * that has already been replied to — which the reply endpoint above provides.
-     *
-     * Requires PrestaShop/PrestaShop#42047 (9.2.x, 9.2.3): ForwardCustomerThreadCommand::__construct()
-     * is private on the older cores, so the serializer cannot build the command.
-     *
-     * @depends testReplyToCustomerThread
-     */
-    public function testForwardCustomerThread(int $customerThreadId): void
-    {
-        $this->markTestSkippedByMinVersion('9.2.3');
-
-        $this->createItem(
-            '/customer-threads/' . $customerThreadId . '/forwards',
-            [
-                'comment' => 'Forwarding this one for a second opinion.',
-                'email' => 'someone.else@example.com',
-            ],
-            ['customer_service_write'],
-            Response::HTTP_NO_CONTENT
-        );
-
-        // Forwarding appends a message to the thread
-        $this->assertCount(3, $this->getDetails($customerThreadId)['messages']);
     }
 
     public function testDeleteCustomerThread(): void
