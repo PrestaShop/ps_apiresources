@@ -78,6 +78,9 @@ class FeatureMultiShopEndpointTest extends ApiTestCase
 
     public function testUpdateShopIds(): void
     {
+        // Before 9.1.5 the core reads the employee of the context to associate the shops, the API has none
+        $this->markTestSkippedByMinVersion('9.1.5');
+
         $shopContext = ['extra' => ['parameters' => ['shopId' => self::DEFAULT_SHOP_ID]]];
         $postData = [
             'names' => [
