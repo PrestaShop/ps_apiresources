@@ -392,6 +392,11 @@ public array $validOrders;
   A mapping copies without removing, the API key stays in the sub object:
   the core passes the setter only its own parameters from 9.2.3, and
   documents the renamed key in the OpenAPI schema.
+  Before 9.2.3 the core passed every key of the sub object to the setter,
+  so `Product` also rebuilds it under a temporary key copied back over
+  `redirectOption`, commented as to remove once the module requires 9.2.3.
+  A value object built by the serializer (the category's `RedirectOption`)
+  ignores extra keys and needs no such fallback.
 
 Real example: `src/ApiPlatform/Resources/Customer/CustomerDetails.php`
 with `src/ApiPlatform/Resources/Customer/Dto/`.

@@ -411,6 +411,12 @@ class Product
 
     public const UPDATE_MAPPING = [
         '[redirectOption][redirectTargetId]' => '[redirectOption][redirectTarget]',
+        // Before 9.2.3 the core passes every key of the sub object to setRedirectOption(), redirectTargetId would be
+        // an unknown parameter: the sub object is rebuilt under a temporary key, then copied back over redirectOption.
+        // To remove once the module requires 9.2.3, the mapping above is enough from that version.
+        '[redirectOption][redirectType]' => '[coreRedirectOption][redirectType]',
+        '[redirectOption][redirectTarget]' => '[coreRedirectOption][redirectTarget]',
+        '[coreRedirectOption]' => '[redirectOption]',
         '[_context][shopConstraint]' => '[shopConstraint]',
         '[type]' => '[productType]',
         '[enabled]' => '[active]',
