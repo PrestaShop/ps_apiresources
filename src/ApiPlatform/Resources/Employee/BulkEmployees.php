@@ -87,7 +87,7 @@ class BulkEmployees
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $employeeIds;
 
     #[ApiProperty(openapiContext: ['description' => 'Status to set on every listed employee.'])]

@@ -24,6 +24,7 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Employee;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Search\Filters\EmployeeFilters;
 use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
 
@@ -41,10 +42,20 @@ use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
                 '[profileId]' => '[profile]',
                 // The grid filters and sorts on the active column
                 '[enabled]' => '[active]',
+                // Sort only, the grid does not filter on them
+                '[profileName]' => '[profile_name]',
+                '[lastConnectionDate]' => '[last_connection_date]',
             ],
             scopes: [
                 'employee_read',
             ],
+            openapi: new OpenApiOperation(
+                summary: 'List the employees.',
+                description: 'Lists the employees associated with the shops of the context. Filters: employeeId, '
+                    . 'profileId and enabled (0 or 1) match exactly, firstName, lastName and email match partially; '
+                    . 'any other filter is ignored. orderBy accepts every returned field, profileId sorts on the '
+                    . 'profile name.',
+            ),
         ),
     ],
     // lastConnectionDate is null until the employee signs in for the first time, and the key

@@ -131,19 +131,22 @@ class EmployeeEndpointTest extends ApiTestCase
      */
     private static function accessibleTabId(): int
     {
-        static $tabId = null;
+        $tabIds = self::viewableTabIds(self::$profileId);
+        self::assertNotEmpty($tabIds, sprintf('Profile %d can view no tab at all.', self::$profileId));
 
-        if (null === $tabId) {
-            foreach (\Profile::getProfileAccesses(self::$profileId) as $id => $access) {
-                if ('1' === $access['view']) {
-                    $tabId = (int) $id;
-                    break;
-                }
-            }
-            self::assertNotNull($tabId, sprintf('Profile %d can view no tab at all.', self::$profileId));
-        }
+        return $tabIds[0];
+    }
 
-        return $tabId;
+    /**
+     * @return int[]
+     */
+    private static function viewableTabIds(int $profileId): array
+    {
+        // Profile::getProfileAccesses() keeps its result in a static cache
+        return array_keys(array_filter(
+            \Profile::getProfileAccesses($profileId),
+            static fn (array $access): bool => '1' === $access['view']
+        ));
     }
 
     /**
@@ -281,7 +284,8 @@ class EmployeeEndpointTest extends ApiTestCase
         $employeeId = $this->createEmployee('invalid.email@example.com');
 
         // The core Email value object answers an empty or too long address with an unmapped exception
-        foreach (['not-an-email', '', 'john@' . str_repeat('a', 250) . '.com'] as $email) {
+        // and the object model refuses a non-ASCII local part
+        foreach (['not-an-email', '', 'john@' . str_repeat('a', 250) . '.com', 'jöhn@example.com'] as $email) {
             $response = $this->partialUpdateItem('/employees/' . $employeeId, [
                 'email' => $email,
             ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -290,6 +294,30 @@ class EmployeeEndpointTest extends ApiTestCase
             ], $response);
         }
         $this->assertEquals('invalid.email@example.com', $this->getItem('/employees/' . $employeeId, ['employee_read'])['email']);
+    }
+
+    /**
+     * The password is not documented, but the command setter would receive it with a policy chosen by the client
+     */
+    public function testPasswordIsRefused(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        $employeeId = $this->createEmployee('password.refused@example.com');
+        $getPasswordHash = static fn (): string => (string) \Db::getInstance()->getValue(
+            'SELECT passwd FROM `' . _DB_PREFIX_ . 'employee` WHERE id_employee = ' . $employeeId,
+            false
+        );
+        $passwordHash = $getPasswordHash();
+        $this->assertNotEmpty($passwordHash);
+
+        $response = $this->partialUpdateItem('/employees/' . $employeeId, [
+            'plainPassword' => ['plainPassword' => 'a', 'minLength' => 1, 'maxLength' => 72, 'minScore' => 0],
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'plainPassword'],
+        ], $response);
+        $this->assertSame($passwordHash, $getPasswordHash());
     }
 
     /**
@@ -354,20 +382,14 @@ class EmployeeEndpointTest extends ApiTestCase
         $this->assertEquals($employee, $this->getItem('/employees/' . $employeeId, ['employee_read']));
     }
 
-    public function testInvalidShopIds(): void
+    public function testInvalidIntegerLists(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
-
-        $employeeId = $this->createEmployee('invalid.shops@example.com');
-
-        $response = $this->partialUpdateItem('/employees/' . $employeeId, [
-            'shopIds' => ['1abc', 0],
-        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->assertValidationErrors([
-            ['propertyPath' => 'shopIds[0]'],
-            ['propertyPath' => 'shopIds[1]'],
-        ], $response);
-        $this->assertEquals([1], $this->getItem('/employees/' . $employeeId, ['employee_read'])['shopIds']);
+        $this->assertIntegerListRejected('PATCH', '/employees/bulk-update-status', 'employeeIds', ['employee_write']);
+        $this->assertIntegerListRejected('DELETE', '/employees/bulk-delete', 'employeeIds', ['employee_write']);
+        if (self::isVersionAtLeast('9.2.2')) {
+            $employeeId = $this->createEmployee('invalid.shops@example.com');
+            $this->assertIntegerListRejected('PATCH', '/employees/' . $employeeId, 'shopIds', ['employee_write']);
+        }
     }
 
     public function testBulkUpdateStatus(): void
@@ -432,6 +454,23 @@ class EmployeeEndpointTest extends ApiTestCase
             ],
             $employees['items']
         );
+    }
+
+    public function testSortEmployees(): void
+    {
+        $neverConnectedId = $this->createEmployee('sort.never@example.com');
+        $connectedId = $this->createEmployee('sort.connected@example.com');
+        // No endpoint sets the last connection date
+        \Db::getInstance()->update('employee', ['last_connection_date' => '2026-01-15'], 'id_employee = ' . $connectedId);
+
+        $employees = $this->listItems('/employees?orderBy=lastConnectionDate&sortOrder=desc', ['employee_read'], ['email' => 'sort.']);
+        $this->assertEquals('lastConnectionDate', $employees['orderBy']);
+        $this->assertSame([$connectedId, $neverConnectedId], array_column($employees['items'], 'employeeId'));
+
+        // Employee 1 is the only SuperAdmin
+        $employees = $this->listItems('/employees?orderBy=profileName&sortOrder=desc', ['employee_read']);
+        $this->assertEquals('profileName', $employees['orderBy']);
+        $this->assertSame(1, $employees['items'][0]['employeeId']);
     }
 
     public function testBulkActionsRefuseInvalidIds(): void
@@ -548,6 +587,38 @@ class EmployeeEndpointTest extends ApiTestCase
             $expectedEmployee,
             $this->partialUpdateItem('/employees/' . $employeeId, ['enabled' => false], ['employee_write'])
         );
+
+        // A page and a profile that go together: the core refuses a default page the profile cannot view
+        $otherProfileId = (int) \Db::getInstance()->getValue(
+            'SELECT id_profile FROM `' . _DB_PREFIX_ . 'profile` WHERE id_profile NOT IN (1, ' . self::$profileId . ') ORDER BY id_profile DESC'
+        );
+        $commonTabIds = array_diff(
+            array_intersect(self::viewableTabIds(self::$profileId), self::viewableTabIds($otherProfileId)),
+            [self::accessibleTabId()]
+        );
+        $this->assertNotEmpty($commonTabIds);
+
+        $updates = [
+            'email' => 'partial.updated@example.com',
+            'languageId' => (int) \Language::getIdByLocale('fr-FR', true),
+            'defaultPageId' => reset($commonTabIds),
+            'profileId' => $otherProfileId,
+        ];
+        foreach ($updates as $field => $value) {
+            $this->assertNotEquals($value, $expectedEmployee[$field]);
+            $expectedEmployee[$field] = $value;
+            $this->assertEquals(
+                $expectedEmployee,
+                $this->partialUpdateItem('/employees/' . $employeeId, [$field => $value], ['employee_write'])
+            );
+        }
+
+        // The avatar comes from Gravatar once it is enabled
+        $employee = $this->partialUpdateItem('/employees/' . $employeeId, ['hasEnabledGravatar' => true], ['employee_write']);
+        $this->assertStringContainsString('gravatar.com', $employee['avatarUrl']);
+        $expectedEmployee['hasEnabledGravatar'] = true;
+        $expectedEmployee['avatarUrl'] = $employee['avatarUrl'];
+        $this->assertEquals($expectedEmployee, $employee);
 
         $this->assertEquals($expectedEmployee, $this->getItem('/employees/' . $employeeId, ['employee_read']));
 

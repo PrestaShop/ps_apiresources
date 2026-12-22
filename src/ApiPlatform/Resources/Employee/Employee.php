@@ -40,7 +40,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The employee resource has no create operation, and no password property, on purpose.
+ * The employee resource has no create operation, and refuses the password, on purpose.
  *
  * `AddEmployeeCommand::__construct()` and `EditEmployeeCommand::setPlainPassword()` both build
  * the `Password` value object themselves and therefore require `$minLength`, `$maxLength` and
@@ -48,6 +48,8 @@ use Symfony\Component\Validator\Constraints as Assert;
  * `EmployeeFormDataHandler` from `PasswordPolicyConfiguration`. The CQRS normalizer builds the
  * command from the request payload alone, so those three bounds could only reach it by being
  * declared as writable properties, which would let a client relax the policy on the way in.
+ * Leaving `plainPassword` undeclared is not enough: the normalizer also hands the undeclared keys
+ * to the setters of the command, so the property is declared to be refused.
  *
  * Creating an employee, and setting a password, therefore need a core change first: either the
  * handler builds the `Password` from the injected policy, or the policy joins the parameters
@@ -136,6 +138,8 @@ class Employee
         '[employee_id]' => '[employeeId]',
         '[enabled]' => '[active]',
         '[shopIds]' => '[shopAssociation]',
+        // Only removes the field from the documented body, the constraint of $plainPassword refuses it
+        '[_context][plainPassword]' => '[plainPassword]',
     ];
 
     public const QUERY_MAPPING = [
@@ -160,6 +164,8 @@ class Employee
     // The core Email value object refuses an empty or too long address with an exception no status is mapped to
     #[Assert\NotBlank(allowNull: true)]
     #[Assert\Email(mode: Assert\Email::VALIDATION_MODE_STRICT)]
+    // Validate::isEmail() refuses the non-ASCII local parts the strict mode accepts, and the object model answers 500
+    #[Assert\Regex(pattern: '/^[^@]*[^\x00-\x7F]/', message: 'This value is not a valid email address.', match: false)]
     #[Assert\Length(max: 255)]
     public string $email;
 
@@ -186,10 +192,15 @@ class Employee
             . 'sent. The existence of the shops is not checked.',
         'example' => [1],
     ])]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     public bool $hasEnabledGravatar;
 
     public ?string $avatarUrl = null;
+
+    // Never accepted: EditEmployeeCommand::setPlainPassword() would take the password policy from the client
+    #[ApiProperty(readable: false)]
+    #[Assert\IsNull]
+    public ?array $plainPassword;
 }
