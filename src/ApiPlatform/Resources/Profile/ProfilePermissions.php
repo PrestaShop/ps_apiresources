@@ -39,7 +39,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Experimental: the payload is the data of the back office permissions page as the core
  * returns it (legacy column names, "0" / "1" flags, maps keyed by profile, tab and module).
- * Mapping cannot rebuild two nested maps (one @index level), so the API format waits for a
+ * Mapping cannot rebuild two nested maps (one index level), so the API format waits for a
  * core read model; until then the operation is not part of the stable contract.
  */
 #[ApiResource(
@@ -61,7 +61,8 @@ use Symfony\Component\HttpFoundation\Response;
                     . 'with the catalogues of profiles (id, name, is_administrator), pages (tabs, keyed by tab id) and '
                     . 'permissions. profileId is the profile of the employee looking at '
                     . 'the configuration: hasEmployeeEditPermission tells whether that profile may edit the '
-                    . 'permissions. Before PrestaShop 9.2.2 (PrestaShop/PrestaShop#43298), this endpoint answers 500 '
+                    . 'permissions. The core does not check that the profile exists: an unknown profileId answers 200 with '
+                    . 'the same configuration and hasEmployeeEditPermission false. Before PrestaShop 9.2.2 (PrestaShop/PrestaShop#43298), this endpoint answers 500 '
                     . 'to an API client, since the core asks the back office voters about a logged-in employee. '
                     . 'bulkConfiguration is always empty until the core exposes it (PrestaShop/PrestaShop#42048).',
             ),
@@ -93,7 +94,7 @@ class ProfilePermissions
     #[ApiProperty(openapiContext: ['type' => 'object'])]
     public array $profilePermissionsForTabs;
 
-    /** Map { profileId: { moduleId: {view, configure, uninstall}[] } } */
+    /** Map { profileId: { MODULE_NAME: {id_module, view, configure, uninstall...} } }, keyed by the upper case technical name */
     #[ApiProperty(openapiContext: ['type' => 'object'])]
     public array $profilePermissionsForModules;
 

@@ -132,6 +132,22 @@ class ProfilePermissionEndpointTest extends ApiTestCase
         }
     }
 
+    /**
+     * Pins the current core behaviour: GetPermissionsForConfiguration does not check that the profile exists, so an
+     * unknown profile answers 200 with the whole configuration and no edit right (PrestaShop/PrestaShop#43626). The
+     * operation description says it; a 404 needs the check in the core handler.
+     */
+    public function testGetPermissionsConfigurationOfUnknownProfile(): void
+    {
+        // Before, the edit right is the one of the logged-in employee, see testGetPermissionsConfiguration()
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        $this->assertEquals(
+            array_replace($this->getPermissionsConfiguration(), ['profileId' => 99999, 'hasEmployeeEditPermission' => false]),
+            $this->getItem('/profiles/99999/permissions', ['profile_read'])
+        );
+    }
+
     public function testUpdateTabPermission(): void
     {
         $tabId = $this->getConfigurableTabId();
