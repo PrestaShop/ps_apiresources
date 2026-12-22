@@ -98,6 +98,7 @@ class FeatureEndpointTest extends ApiTestCase
         $featureId = $feature['featureId'];
 
         $this->assertSame($postData['names'], $feature['names']);
+        $this->assertSame($postData['shopIds'], $feature['shopIds']);
 
         return $featureId;
     }
@@ -110,6 +111,7 @@ class FeatureEndpointTest extends ApiTestCase
         $feature = $this->getItem('/features/' . $featureId, ['feature_read']);
         $this->assertEquals($featureId, $feature['featureId']);
         $this->assertArrayHasKey('names', $feature);
+        $this->assertSame([1], $feature['shopIds']);
 
         return $featureId;
     }
@@ -129,6 +131,7 @@ class FeatureEndpointTest extends ApiTestCase
 
         $updatedFeature = $this->partialUpdateItem('/features/' . $featureId, $patchData, ['feature_write']);
         $this->assertSame($patchData['names'], $updatedFeature['names']);
+        $this->assertSame($patchData['shopIds'], $updatedFeature['shopIds']);
 
         return $featureId;
     }

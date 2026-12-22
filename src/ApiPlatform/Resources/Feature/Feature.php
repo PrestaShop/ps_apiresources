@@ -111,7 +111,7 @@ class Feature
 
     public const QUERY_MAPPING = [
         '[name]' => '[names]',
-        '[shopAssociation]' => '[shopIds]',
+        '[shopAssociationIds]' => '[shopIds]',
     ];
 
     public const COMMAND_MAPPING = [
