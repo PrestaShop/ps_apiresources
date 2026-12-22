@@ -48,8 +48,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  * `EmployeeFormDataHandler` from `PasswordPolicyConfiguration`. The CQRS normalizer builds the
  * command from the request payload alone, so those three bounds could only reach it by being
  * declared as writable properties, which would let a client relax the policy on the way in.
- * Leaving `plainPassword` undeclared is not enough: the normalizer also hands the undeclared keys
- * to the setters of the command, so the property is declared to be refused.
+ * `plainPassword` is therefore declared only to be refused with a 422.
  *
  * Creating an employee, and setting a password, therefore need a core change first: either the
  * handler builds the `Password` from the injected policy, or the policy joins the parameters
@@ -199,7 +198,7 @@ class Employee
 
     public ?string $avatarUrl = null;
 
-    // Never accepted: EditEmployeeCommand::setPlainPassword() would take the password policy from the client
+    // Never accepted, see the class docblock
     #[ApiProperty(readable: false)]
     #[Assert\IsNull]
     public ?array $plainPassword;

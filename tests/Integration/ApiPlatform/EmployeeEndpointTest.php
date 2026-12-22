@@ -297,7 +297,7 @@ class EmployeeEndpointTest extends ApiTestCase
     }
 
     /**
-     * The password is not documented, but the command setter would receive it with a policy chosen by the client
+     * The API does not update the password (see the Employee resource): sending it answers 422
      */
     public function testPasswordIsRefused(): void
     {
