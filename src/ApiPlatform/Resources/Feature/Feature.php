@@ -68,7 +68,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'feature_write',
             ],
             CQRSQueryMapping: self::QUERY_MAPPING,
-            CQRSCommandMapping: self::COMMAND_MAPPING,
+            CQRSCommandMapping: self::UPDATE_COMMAND_MAPPING,
         ),
         new CQRSDelete(
             uriTemplate: '/features/{featureId}',
@@ -117,5 +117,10 @@ class Feature
     public const COMMAND_MAPPING = [
         '[names]' => '[localizedNames]',
         '[shopIds]' => '[shopAssociation]',
+    ];
+
+    public const UPDATE_COMMAND_MAPPING = [
+        '[names]' => '[localizedNames]',
+        '[shopIds]' => '[associatedShopIds]',
     ];
 }

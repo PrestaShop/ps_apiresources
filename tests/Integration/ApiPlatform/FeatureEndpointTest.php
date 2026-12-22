@@ -97,8 +97,7 @@ class FeatureEndpointTest extends ApiTestCase
         $this->assertArrayHasKey('featureId', $feature);
         $featureId = $feature['featureId'];
 
-        $this->assertSame($postData['names'], $feature['names']);
-        $this->assertSame($postData['shopIds'], $feature['shopIds']);
+        $this->assertEquals($this->expectedFeature($featureId), $feature);
 
         return $featureId;
     }
@@ -109,9 +108,7 @@ class FeatureEndpointTest extends ApiTestCase
     public function testGetFeature(int $featureId): int
     {
         $feature = $this->getItem('/features/' . $featureId, ['feature_read']);
-        $this->assertEquals($featureId, $feature['featureId']);
-        $this->assertArrayHasKey('names', $feature);
-        $this->assertSame([1], $feature['shopIds']);
+        $this->assertEquals($this->expectedFeature($featureId), $feature);
 
         return $featureId;
     }
@@ -130,8 +127,8 @@ class FeatureEndpointTest extends ApiTestCase
         ];
 
         $updatedFeature = $this->partialUpdateItem('/features/' . $featureId, $patchData, ['feature_write']);
-        $this->assertSame($patchData['names'], $updatedFeature['names']);
-        $this->assertSame($patchData['shopIds'], $updatedFeature['shopIds']);
+        $this->assertEquals($this->expectedFeature($featureId, $patchData), $updatedFeature);
+        $this->assertEquals($updatedFeature, $this->getItem('/features/' . $featureId, ['feature_read']));
 
         return $featureId;
     }
@@ -211,5 +208,17 @@ class FeatureEndpointTest extends ApiTestCase
     {
         $this->assertIntegerListRejected(Request::METHOD_DELETE, '/features/bulk-delete', 'featureIds', ['feature_write']);
         $this->assertIntegerListRejected(Request::METHOD_POST, '/features', 'shopIds', ['feature_write']);
+    }
+
+    private function expectedFeature(int $featureId, array $overrides = []): array
+    {
+        return array_replace([
+            'featureId' => $featureId,
+            'names' => [
+                'en-US' => 'Feature EN',
+                'fr-FR' => 'Feature FR',
+            ],
+            'shopIds' => [1],
+        ], $overrides);
     }
 }
