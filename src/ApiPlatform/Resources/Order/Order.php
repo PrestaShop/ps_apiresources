@@ -69,7 +69,9 @@ use Symfony\Component\Validator\Constraints as Assert;
  * the description of the GET.
  *
  * Every operation reading the order requires PrestaShop 9.2.2, which casts the booleans and reads the item types of
- * the DTO lists of a query result (PrestaShop#43369).
+ * the DTO lists of a query result (PrestaShop#43369). The writes that take the identifier of an address, a carrier line,
+ * a carrier or an invoice, and the product update, require 9.2.3, where the core checks that they belong to the order
+ * (PrestaShop#43866) and lets the quantity change in catalog mode (PrestaShop#43871).
  */
 #[ApiResource(
     operations: [
@@ -140,13 +142,14 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             ApiResourceMapping: self::API_RESOURCE_MAPPING,
             extraProperties: [
-                'minVersion' => '9.2.2',
+                // The address must belong to the customer of the order (PrestaShop#43866)
+                'minVersion' => '9.2.3',
             ],
             validationContext: ['groups' => ['Default', 'SetInvoiceAddress']],
             openapi: new OpenApiOperation(
                 summary: 'Set the invoice address of an order.',
-                description: 'Replaces the invoice address of the order by another address, and returns the order. An '
-                    . 'unknown address answers 422: the core reports it as an invalid address.',
+                description: 'Replaces the invoice address of the order by another address of its customer, and returns the '
+                    . 'order. An unknown address, or an address of another customer, answers 422.',
             ),
         ),
         new CQRSPartialUpdate(
@@ -162,14 +165,15 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             ApiResourceMapping: self::API_RESOURCE_MAPPING,
             extraProperties: [
-                'minVersion' => '9.2.2',
+                // The address must belong to the customer of the order (PrestaShop#43866)
+                'minVersion' => '9.2.3',
             ],
             validationContext: ['groups' => ['Default', 'SetDeliveryAddress']],
             openapi: new OpenApiOperation(
                 summary: 'Set the delivery address of an order.',
-                description: 'Replaces the delivery address of the order by another address, the order amounts are '
-                    . 'computed again for it, and returns the order. An unknown address answers 422: the core reports '
-                    . 'it as an invalid address.',
+                description: 'Replaces the delivery address of the order by another address of its customer, the order '
+                    . 'amounts are computed again for it, and returns the order. An unknown address, or an address of '
+                    . 'another customer, answers 422.',
             ),
         ),
         new CQRSPartialUpdate(
@@ -232,7 +236,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             ApiResourceMapping: self::API_RESOURCE_MAPPING,
             extraProperties: [
-                'minVersion' => '9.2.2',
+                // The carrier line must belong to the order and the carrier must exist (PrestaShop#43866)
+                'minVersion' => '9.2.3',
             ],
             validationContext: ['groups' => ['Default', 'UpdateCarrier']],
             openapi: new OpenApiOperation(
@@ -240,7 +245,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                 description: 'Sets the carrier and the tracking number of a carrier of the order (orderCarrierId, read '
                     . 'in carriers), and returns the order. carrierId is required; an omitted trackingNumber clears the '
                     . 'tracking number. A new tracking number sends the in transit e-mail to the customer; an invalid '
-                    . 'tracking number, or an unknown orderCarrierId, answers 422.',
+                    . 'tracking number, an unknown carrierId, an unknown orderCarrierId or the one of another order, '
+                    . 'answer 422.',
             ),
         ),
         new CQRSPartialUpdate(
@@ -257,7 +263,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             ApiResourceMapping: self::API_RESOURCE_MAPPING,
             extraProperties: [
-                'minVersion' => '9.2.2',
+                // The quantity can change in catalog mode (PrestaShop#43871)
+                'minVersion' => '9.2.3',
             ],
             validationContext: ['groups' => ['Default', 'UpdateProduct']],
             openapi: new OpenApiOperation(
@@ -303,7 +310,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             ApiResourceMapping: self::API_RESOURCE_MAPPING,
             extraProperties: [
-                'minVersion' => '9.2.2',
+                // The invoice must belong to the order (PrestaShop#43866)
+                'minVersion' => '9.2.3',
                 'defaultValues' => [
                     // AddCartRuleToOrderCommand has no default for it, free shipping has no value
                     'discountValue' => null,
@@ -314,7 +322,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Add a discount to an order.',
                 description: 'Creates a cart rule for the order and applies it, the order amounts are updated, and '
                     . 'returns the order (the discount is read back in discounts). orderInvoiceId is ignored when the '
-                    . 'order has no invoice. A percentage above 100 or an amount above the order total answer 422.',
+                    . 'order has no invoice. A percentage above 100, an amount above the order total or an invoice of '
+                    . 'another order answer 422.',
             ),
         ),
         new CQRSDelete(
@@ -344,8 +353,10 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSQueryMapping: self::QUERY_MAPPING,
             ApiResourceMapping: self::API_RESOURCE_MAPPING,
             extraProperties: [
-                'minVersion' => '9.2.2',
+                // The invoice must belong to the order (PrestaShop#43866)
+                'minVersion' => '9.2.3',
                 'defaultValues' => [
+                    // Required by AddPaymentCommand: no employee, there is none in the API
                     'employeeId' => 0,
                 ],
             ],
@@ -354,8 +365,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Add a payment to an order.',
                 description: 'Records a payment on the order, and returns the order (the payment is read back in '
                     . 'payments). Once the order has an invoice, the payment must be attached to it (orderInvoiceId, the '
-                    . 'documentId of the invoice in documents). An unknown currency or invoice answers 422. employeeId '
-                    . 'is recorded as given: the core does not check that the employee exists.',
+                    . 'documentId of the invoice in documents). An unknown currency, an unknown '
+                    . 'invoice or an invoice of another order answers 422. No employee is recorded on the payment.',
             ),
         ),
         new CQRSCreate(
@@ -562,8 +573,10 @@ class Order
     public string $discountType;
 
     // Input of POST /discounts: a percentage or an amount depending on discountType, required except for free shipping.
-    // A string, like the value AddCartRuleToOrderCommand takes; null by default (defaultValues of the operation)
+    // A string, like the value AddCartRuleToOrderCommand takes; null by default (defaultValues of the operation).
+    // NotBlank as Regex skips the empty string, which DecimalNumber refuses
     #[ApiProperty(readable: false, openapiContext: ['description' => 'Percentage or amount of the discount depending on discountType, a decimal string (up to 10 integer digits and 9 decimals), required except for free_shipping.', 'example' => '5.00'])]
+    #[Assert\NotBlank(allowNull: true)]
     #[Assert\Regex(pattern: self::PRICE_PATTERN)]
     public ?string $discountValue;
 
@@ -596,12 +609,6 @@ class Order
     #[ApiProperty(readable: false)]
     #[Assert\Length(max: 254)]
     public ?string $transactionId;
-
-    // Input of POST /payments: the employee recorded on the payment, none (0) by default. AddPaymentHandler does not
-    // check it: the description says so until the core records the API client or checks the employee
-    #[ApiProperty(readable: false, openapiContext: ['description' => 'Employee recorded on the payment (employeeName in payments), none (0) by default. Recorded as given: the core does not check that the employee exists.'])]
-    #[Assert\PositiveOrZero]
-    public int $employeeId;
 
     // isPrice of OrderDetail and OrderPayment: up to 10 integer digits and 9 decimals, no sign, no exponent
     public const PRICE_PATTERN = '/^\d{1,10}(\.\d{1,9})?$/';

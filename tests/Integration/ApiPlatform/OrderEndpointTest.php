@@ -36,6 +36,8 @@ class OrderEndpointTest extends ApiTestCase
     // Fixture order "OHSATSERP" of John DOE, awaiting check payment, with two product lines
     private const ORDER_ID = 2;
 
+    private const OTHER_ORDER_ID = 1;
+
     private const DATE_TIME_FORMAT = '#^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$#';
 
     private const ORDER_TABLES = [
@@ -94,17 +96,20 @@ class OrderEndpointTest extends ApiTestCase
         if (self::isVersionAtLeast('9.2.2')) {
             yield 'get endpoint' => ['GET', '/orders/1'];
             yield 'set internal note endpoint' => ['PATCH', '/orders/1/set-internal-note'];
-            yield 'set invoice address endpoint' => ['PATCH', '/orders/1/set-invoice-address'];
-            yield 'set delivery address endpoint' => ['PATCH', '/orders/1/set-delivery-address'];
             yield 'set currency endpoint' => ['PATCH', '/orders/1/set-currency'];
             yield 'update status endpoint' => ['PATCH', '/orders/1/update-status'];
+            yield 'remove product endpoint' => ['DELETE', '/orders/1/products/1'];
+            yield 'remove discount endpoint' => ['DELETE', '/orders/1/discounts/1'];
+            yield 'generate invoice endpoint' => ['POST', '/orders/1/invoices'];
+        }
+        // The operations that need the ownership and catalog mode fixes of the core
+        if (self::isVersionAtLeast('9.2.3')) {
+            yield 'set invoice address endpoint' => ['PATCH', '/orders/1/set-invoice-address'];
+            yield 'set delivery address endpoint' => ['PATCH', '/orders/1/set-delivery-address'];
             yield 'update carrier endpoint' => ['PATCH', '/orders/1/carriers/1'];
             yield 'update product endpoint' => ['PATCH', '/orders/1/products/1'];
-            yield 'remove product endpoint' => ['DELETE', '/orders/1/products/1'];
             yield 'add discount endpoint' => ['POST', '/orders/1/discounts'];
-            yield 'remove discount endpoint' => ['DELETE', '/orders/1/discounts/1'];
             yield 'add payment endpoint' => ['POST', '/orders/1/payments'];
-            yield 'generate invoice endpoint' => ['POST', '/orders/1/invoices'];
         }
     }
 
@@ -272,7 +277,7 @@ class OrderEndpointTest extends ApiTestCase
 
     public function testSetAddresses(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $order = $this->getOrder(self::ORDER_ID);
         // A copy of the current address of the order (same country and state, so the same taxes), created through the API
@@ -302,7 +307,7 @@ class OrderEndpointTest extends ApiTestCase
 
     public function testSetInvalidAddresses(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         foreach (['set-invoice-address' => 'invoiceAddressId', 'set-delivery-address' => 'deliveryAddressId'] as $action => $field) {
             $uri = '/orders/' . self::ORDER_ID . '/' . $action;
@@ -316,6 +321,16 @@ class OrderEndpointTest extends ApiTestCase
             $this->partialUpdateItem($uri, [$field => 99999], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
             $this->partialUpdateItem('/orders/99999/' . $action, [$field => 1], ['order_write'], Response::HTTP_NOT_FOUND);
         }
+
+        // An address of another customer (the anonymous customer of the fixtures) is refused and nothing changes
+        $order = $this->getOrder(self::ORDER_ID);
+        $addressPayload = $this->getItem('/addresses/customers/' . $order['deliveryAddressId'], ['address_read']);
+        unset($addressPayload['addressId']);
+        $this->assertNotSame(1, $order['customerId']);
+        $otherAddressId = $this->createItem('/addresses/customers', array_replace($addressPayload, ['customerId' => 1]), ['address_write'])['addressId'];
+        $this->partialUpdateItem('/orders/' . self::ORDER_ID . '/set-invoice-address', ['invoiceAddressId' => $otherAddressId], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->partialUpdateItem('/orders/' . self::ORDER_ID . '/set-delivery-address', ['deliveryAddressId' => $otherAddressId], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertEquals($order, $this->getOrder(self::ORDER_ID));
     }
 
     /**
@@ -400,7 +415,7 @@ class OrderEndpointTest extends ApiTestCase
 
     public function testUpdateCarrier(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $order = $this->getOrder(self::ORDER_ID);
         $orderCarrier = $order['carriers'][0];
@@ -445,11 +460,21 @@ class OrderEndpointTest extends ApiTestCase
             'carrierId' => $orderCarrier['carrierId'],
             'trackingNumber' => 'TRACK',
         ], ['order_write'], Response::HTTP_NOT_FOUND);
+
+        // An unknown carrier, and a carrier line of another order: refused, neither order changes
+        $this->partialUpdateItem($uri, ['carrierId' => 99999], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $otherOrder = $this->getOrder(self::OTHER_ORDER_ID);
+        $this->partialUpdateItem('/orders/' . self::ORDER_ID . '/carriers/' . $otherOrder['carriers'][0]['orderCarrierId'], [
+            'carrierId' => $orderCarrier['carrierId'],
+            'trackingNumber' => 'TRACK',
+        ], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertEquals($order, $this->getOrder(self::ORDER_ID));
+        $this->assertEquals($otherOrder, $this->getOrder(self::OTHER_ORDER_ID));
     }
 
     public function testUpdateAndRemoveProduct(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $order = $this->getOrder(self::ORDER_ID);
         $this->assertCount(2, $order['products']);
@@ -505,7 +530,7 @@ class OrderEndpointTest extends ApiTestCase
 
     public function testUpdateInvalidProduct(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $order = $this->getOrder(self::ORDER_ID);
         $uri = '/orders/' . self::ORDER_ID . '/products/' . $order['products'][0]['orderDetailId'];
@@ -545,9 +570,33 @@ class OrderEndpointTest extends ApiTestCase
         $this->deleteItem('/orders/99999/products/1', ['order_write'], Response::HTTP_NOT_FOUND);
     }
 
+    /**
+     * The catalog mode stops the customers from shopping, not the edition of an order (PrestaShop/PrestaShop#43871).
+     */
+    public function testUpdateProductQuantityInCatalogMode(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.3');
+
+        $product = $this->getOrder(self::ORDER_ID)['products'][0];
+        $catalogMode = (int) \Configuration::get('PS_CATALOG_MODE');
+        self::updateConfiguration('PS_CATALOG_MODE', 1);
+        try {
+            $updatedOrder = $this->partialUpdateItem('/orders/' . self::ORDER_ID . '/products/' . $product['orderDetailId'], [
+                'quantity' => $product['quantity'] + 1,
+                'unitPriceTaxIncluded' => number_format($product['unitPriceTaxIncluded'], 6, '.', ''),
+                'unitPriceTaxExcluded' => number_format($product['unitPriceTaxExcluded'], 6, '.', ''),
+            ], ['order_write']);
+        } finally {
+            self::updateConfiguration('PS_CATALOG_MODE', $catalogMode);
+        }
+        $this->assertSame($product['orderDetailId'], $updatedOrder['products'][0]['orderDetailId']);
+        $this->assertSame($product['quantity'] + 1, $updatedOrder['products'][0]['quantity']);
+        $this->assertEquals($updatedOrder, $this->getOrder(self::ORDER_ID));
+    }
+
     public function testAddAndRemoveDiscount(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $order = $this->getOrder(self::ORDER_ID);
         $this->assertSame([], $order['discounts']);
@@ -593,7 +642,7 @@ class OrderEndpointTest extends ApiTestCase
 
     public function testAddInvalidDiscount(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $uri = '/orders/' . self::ORDER_ID . '/discounts';
         $errors = $this->requestWithEmptyBody('POST', $uri);
@@ -617,6 +666,16 @@ class OrderEndpointTest extends ApiTestCase
             ['propertyPath' => 'discountName'],
             ['propertyPath' => 'discountValue', 'message' => 'This value is not valid.'],
         ], $errors);
+
+        // An empty value, which DecimalNumber cannot parse, whatever the type
+        foreach (['amount', 'percent', 'free_shipping'] as $discountType) {
+            $errors = $this->createItem($uri, [
+                'discountName' => 'Discount',
+                'discountType' => $discountType,
+                'discountValue' => '',
+            ], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            $this->assertValidationErrors([['propertyPath' => 'discountValue', 'message' => 'This value should not be blank.']], $errors);
+        }
 
         // Refused by the core: a percentage above 100, an amount or a percentage without value
         $this->createItem($uri, [
@@ -693,7 +752,7 @@ class OrderEndpointTest extends ApiTestCase
      */
     public function testAddPayment(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $order = $this->getOrder(self::ORDER_ID);
         $this->assertSame([], $order['payments']);
@@ -708,6 +767,8 @@ class OrderEndpointTest extends ApiTestCase
             'paymentCurrencyId' => $order['currencyId'],
             'transactionId' => 'TRANSACTION-42',
             'orderInvoiceId' => $invoiceId,
+            // Not an input: a caller cannot record a payment under an employee
+            'employeeId' => 1,
         ], ['order_write']);
         $this->assertCount(1, $updatedOrder['payments']);
         $payment = $updatedOrder['payments'][0];
@@ -719,7 +780,6 @@ class OrderEndpointTest extends ApiTestCase
             'transactionId' => 'TRANSACTION-42',
             'amount' => '$50.50',
             'invoiceNumber' => $payment['invoiceNumber'],
-            // No employeeId sent: none recorded
             'employeeName' => null,
         ], $payment);
         $expectedOrder = array_replace($order, ['payments' => [$payment]]);
@@ -732,7 +792,7 @@ class OrderEndpointTest extends ApiTestCase
      */
     public function testAddInvalidPayment(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.2');
+        $this->markTestSkippedByMinVersion('9.2.3');
 
         $uri = '/orders/' . self::ORDER_ID . '/payments';
         $errors = $this->requestWithEmptyBody('POST', $uri);
@@ -749,10 +809,9 @@ class OrderEndpointTest extends ApiTestCase
             'paymentAmount' => '10.00',
             'paymentCurrencyId' => 1,
         ];
-        $errors = $this->createItem($uri, array_replace($payload, ['paymentCurrencyId' => 0, 'employeeId' => -1]), ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $errors = $this->createItem($uri, array_replace($payload, ['paymentCurrencyId' => 0]), ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertValidationErrors([
             ['propertyPath' => 'paymentCurrencyId', 'message' => 'This value should be positive.'],
-            ['propertyPath' => 'employeeId', 'message' => 'This value should be either positive or zero.'],
         ], $errors);
         // Amounts DecimalNumber cannot parse or the isPrice rule of OrderPayment refuses
         foreach (['5.', ' 5', '1e2', '12345678901.00'] as $invalidAmount) {
@@ -779,6 +838,40 @@ class OrderEndpointTest extends ApiTestCase
         // The order has an invoice since testGenerateInvoiceAndSetItsNote: the payment must be attached to it
         $this->createItem($uri, $payload, ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->createItem('/orders/99999/payments', $payload, ['order_write'], Response::HTTP_NOT_FOUND);
+    }
+
+    /**
+     * An invoice of another order is refused by the payment and the discount, and neither order changes.
+     *
+     * @depends testGenerateInvoiceAndSetItsNote
+     */
+    public function testInvoiceOfAnotherOrderIsRefused(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.3');
+
+        $order = $this->getOrder(self::ORDER_ID);
+        $otherOrder = $this->getOrder(self::OTHER_ORDER_ID);
+        if ([] === $otherOrder['documents']) {
+            $otherOrder = $this->createItem('/orders/' . self::OTHER_ORDER_ID . '/invoices', null, ['order_write']);
+        }
+        $otherInvoiceId = $otherOrder['documents'][0]['documentId'];
+
+        $this->createItem('/orders/' . self::ORDER_ID . '/payments', [
+            'paymentDate' => '2026-01-15 10:30:00',
+            'paymentMethod' => 'Bank wire',
+            'paymentAmount' => '10.00',
+            'paymentCurrencyId' => $order['currencyId'],
+            'orderInvoiceId' => $otherInvoiceId,
+        ], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->createItem('/orders/' . self::ORDER_ID . '/discounts', [
+            'discountName' => 'Discount',
+            'discountType' => 'amount',
+            'discountValue' => '1.00',
+            'orderInvoiceId' => $otherInvoiceId,
+        ], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertEquals($order, $this->getOrder(self::ORDER_ID));
+        $this->assertEquals($otherOrder, $this->getOrder(self::OTHER_ORDER_ID));
     }
 
     private function getOrder(int $orderId): array
