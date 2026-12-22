@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use PrestaShop\PrestaShop\Core\Domain\Customer\Group\Exception\CannotDeleteGroupException;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 use PrestaShop\PrestaShop\Core\FeatureFlag\FeatureFlagManager;
 use PrestaShop\PrestaShop\Core\FeatureFlag\FeatureFlagSettings;
@@ -98,9 +99,9 @@ class CustomerGroupMultiShopEndpointTest extends ApiTestCase
         // No endpoint sets the default groups of a shop
         self::updateConfiguration('PS_CUSTOMER_GROUP', $customerGroupId, ShopConstraint::shop(self::$secondShopId));
 
-        if (self::isVersionUnder('9.3.0')) {
-            // Before PrestaShop 9.3.0, only the default groups of the context shop are checked: the group is deleted
-            // and the second shop is left with a default group that no longer exists
+        if (!defined(CannotDeleteGroupException::class . '::GROUP_USED_AS_DEFAULT')) {
+            // On the cores without this error code, only the default groups of the context shop are checked: the group
+            // is deleted and the second shop is left with a default group that no longer exists
             $this->deleteItem('/customers/groups/' . $customerGroupId, ['customer_group_write'], Response::HTTP_NO_CONTENT, $defaultShopContext);
             $this->getItem('/customers/groups/' . $customerGroupId, ['customer_group_read'], Response::HTTP_NOT_FOUND, $defaultShopContext);
 
