@@ -110,7 +110,7 @@ class RelatedProductList
      */
     #[ApiProperty(readable: false, openapiContext: ['example' => [2, 3]])]
     #[Assert\NotBlank(groups: ['Update'])]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public ?array $relatedProductIds = null;
 
     public const QUERY_MAPPING = [

@@ -104,7 +104,7 @@ class ProductAttachments
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank(groups: ['Update'])]
-    #[Assert\All([new Assert\NotNull(), new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\NotNull(), new Assert\Positive()])])]
     // The core deletes the current associations before inserting the new ones, without transaction: a duplicate id
     // fails the insert and leaves the product without attachments
     #[Assert\Unique]
