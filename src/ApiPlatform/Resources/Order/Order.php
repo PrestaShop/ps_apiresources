@@ -610,6 +610,12 @@ class Order
     #[Assert\Length(max: 254)]
     public ?string $transactionId;
 
+    // Not an input of POST /payments: 0 (defaultValues) is passed to AddPaymentCommand. A field sent in the body reaches the
+    // command even when the resource does not declare it, so it is declared here only to refuse an employee
+    #[ApiProperty(readable: false, writable: false, openapiContext: ['description' => 'Not an input: only 0 is accepted, no employee is recorded on the payment.'])]
+    #[Assert\IdenticalTo(value: 0, groups: ['AddPayment'])]
+    public int $employeeId;
+
     // isPrice of OrderDetail and OrderPayment: up to 10 integer digits and 9 decimals, no sign, no exponent
     public const PRICE_PATTERN = '/^\d{1,10}(\.\d{1,9})?$/';
 

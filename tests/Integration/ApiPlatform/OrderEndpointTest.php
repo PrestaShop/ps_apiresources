@@ -58,9 +58,13 @@ class OrderEndpointTest extends ApiTestCase
         'cart_rule_lang',
         'cart_rule_shop',
         'address',
+        'customer',
+        'customer_group',
         'stock_available',
         'stock_mvt',
         'mail',
+        // The API client recorded for a history entry, whose identifier is used again once order_history is restored
+        'mutation',
     ];
 
     private static int $mailMethod;
@@ -75,7 +79,7 @@ class OrderEndpointTest extends ApiTestCase
         parent::setUpBeforeClass();
         DatabaseDump::restoreTables(self::ORDER_TABLES);
         // order_read only exists from 9.2.2, where GET /orders/{orderId} is available
-        self::$scopes = self::isVersionAtLeast('9.2.2') ? ['order_read', 'order_write', 'address_read', 'address_write'] : ['order_write'];
+        self::$scopes = self::isVersionAtLeast('9.2.2') ? ['order_read', 'order_write', 'address_read', 'address_write', 'customer_write'] : ['order_write'];
         self::createApiClient(self::$scopes);
         // The status changes send e-mails to the customer
         self::$mailMethod = (int) \Configuration::get('PS_MAIL_METHOD');
@@ -322,12 +326,19 @@ class OrderEndpointTest extends ApiTestCase
             $this->partialUpdateItem('/orders/99999/' . $action, [$field => 1], ['order_write'], Response::HTTP_NOT_FOUND);
         }
 
-        // An address of another customer (the anonymous customer of the fixtures) is refused and nothing changes
+        // An address of another customer is refused and nothing changes
         $order = $this->getOrder(self::ORDER_ID);
         $addressPayload = $this->getItem('/addresses/customers/' . $order['deliveryAddressId'], ['address_read']);
         unset($addressPayload['addressId']);
-        $this->assertNotSame(1, $order['customerId']);
-        $otherAddressId = $this->createItem('/addresses/customers', array_replace($addressPayload, ['customerId' => 1]), ['address_write'])['addressId'];
+        $otherCustomerId = $this->createItem('/customers', [
+            'firstName' => 'Jane',
+            'lastName' => 'ADDRESS',
+            'email' => 'jane.order.address@example.com',
+            'password' => 'TestPassword123!',
+            'defaultGroupId' => 3,
+            'groupIds' => [3],
+        ], ['customer_write'])['customerId'];
+        $otherAddressId = $this->createItem('/addresses/customers', array_replace($addressPayload, ['customerId' => $otherCustomerId]), ['address_write'])['addressId'];
         $this->partialUpdateItem('/orders/' . self::ORDER_ID . '/set-invoice-address', ['invoiceAddressId' => $otherAddressId], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->partialUpdateItem('/orders/' . self::ORDER_ID . '/set-delivery-address', ['deliveryAddressId' => $otherAddressId], ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertEquals($order, $this->getOrder(self::ORDER_ID));
@@ -767,8 +778,6 @@ class OrderEndpointTest extends ApiTestCase
             'paymentCurrencyId' => $order['currencyId'],
             'transactionId' => 'TRANSACTION-42',
             'orderInvoiceId' => $invoiceId,
-            // Not an input: a caller cannot record a payment under an employee
-            'employeeId' => 1,
         ], ['order_write']);
         $this->assertCount(1, $updatedOrder['payments']);
         $payment = $updatedOrder['payments'][0];
@@ -813,6 +822,9 @@ class OrderEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'paymentCurrencyId', 'message' => 'This value should be positive.'],
         ], $errors);
+        // Not an input: a caller cannot record a payment under an employee
+        $errors = $this->createItem($uri, array_replace($payload, ['employeeId' => 1]), ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([['propertyPath' => 'employeeId']], $errors);
         // Amounts DecimalNumber cannot parse or the isPrice rule of OrderPayment refuses
         foreach (['5.', ' 5', '1e2', '12345678901.00'] as $invalidAmount) {
             $errors = $this->createItem($uri, array_replace($payload, ['paymentAmount' => $invalidAmount]), ['order_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
