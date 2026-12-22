@@ -26,6 +26,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use PrestaShop\PrestaShop\Core\Domain\Product\AttributeGroup\Query\GetProductAttributeGroups;
 use PrestaShop\PrestaShop\Core\Domain\Product\Exception\ProductConstraintException;
+use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\InvalidShopConstraintException;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGetCollection;
 use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
 use Symfony\Component\HttpFoundation\Response;
@@ -57,6 +58,7 @@ use Symfony\Component\HttpFoundation\Response;
         // Thrown by the ProductId value object for an id the URI requirements let through, like 0.
         // An unknown product is not an error here: the query returns an empty list.
         ProductConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
+        InvalidShopConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class ProductAttributeGroupList
