@@ -178,10 +178,33 @@ class CatalogPriceRuleEndpointTest extends ApiTestCase
         $this->assertEquals($expected, $this->getItem('/catalog-price-rules/' . $catalogPriceRule['catalogPriceRuleId'], ['catalog_price_rule_read']));
 
         // The list returns the zero date of the database as null from PrestaShop 9.2.0
-        $item = $this->listItems('/catalog-price-rules', ['catalog_price_rule_read'], ['name' => 'API rule without dates'])['items'][0];
-        $this->assertEquals($catalogPriceRule['catalogPriceRuleId'], $item['catalogPriceRuleId']);
         $emptyDate = self::isVersionAtLeast('9.2.0') ? null : '-0001-11-30 00:00:00';
-        $this->assertSame([$emptyDate, $emptyDate], [$item['dateFrom'], $item['dateTo']]);
+        $filters = ['name' => 'API rule without dates'];
+        $this->assertEquals([
+            'totalItems' => 1,
+            'orderBy' => 'catalogPriceRuleId',
+            'sortOrder' => 'asc',
+            'limit' => 50,
+            // The first page has a null offset, kept by skip_null_values, PrestaShop 9.2.2 returns 0
+            'offset' => self::isVersionUnder('9.2.2') ? null : 0,
+            'filters' => $filters,
+            'items' => [
+                [
+                    'catalogPriceRuleId' => $catalogPriceRule['catalogPriceRuleId'],
+                    'name' => 'API rule without dates',
+                    'shopName' => $this->getShopName(1),
+                    // currencyId, countryId and groupId 0: every currency, country and group
+                    'currencyName' => null,
+                    'countryName' => null,
+                    'groupName' => null,
+                    'fromQuantity' => 1,
+                    'reductionType' => 'percentage',
+                    'reductionValue' => 10.0,
+                    'dateFrom' => $emptyDate,
+                    'dateTo' => $emptyDate,
+                ],
+            ],
+        ], $this->listItems('/catalog-price-rules?orderBy=catalogPriceRuleId&sortOrder=asc', ['catalog_price_rule_read'], $filters));
 
         $this->deleteItem('/catalog-price-rules/' . $catalogPriceRule['catalogPriceRuleId'], ['catalog_price_rule_write']);
     }

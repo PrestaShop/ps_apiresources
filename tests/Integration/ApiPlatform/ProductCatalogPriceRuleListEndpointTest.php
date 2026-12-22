@@ -134,14 +134,18 @@ class ProductCatalogPriceRuleListEndpointTest extends ApiTestCase
     {
         // The product is not checked: the rules without condition apply to any product id
         $response = $this->listItems('/products/999999/catalog-price-rules', ['catalog_price_rule_read']);
-        $this->assertEquals(2, $response['totalItems']);
-        $this->assertEquals(
-            [
+        $this->assertEquals([
+            'totalItems' => 2,
+            'orderBy' => null,
+            'sortOrder' => 'asc',
+            'limit' => 10,
+            'offset' => self::isVersionUnder('9.2.2') ? null : 0,
+            'filters' => [],
+            'items' => [
                 $this->expectedWithDates(999999, $fixtures['withDates']),
                 $this->expectedWithoutDates(999999, $fixtures['withoutDates']),
             ],
-            $response['items']
-        );
+        ], $response);
     }
 
     public function testInvalidProductId(): void
