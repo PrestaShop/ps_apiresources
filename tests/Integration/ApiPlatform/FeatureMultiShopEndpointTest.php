@@ -103,6 +103,21 @@ class FeatureMultiShopEndpointTest extends ApiTestCase
                 $expectedFeature,
                 $this->getItem('/features/' . $featureId, ['feature_read'], Response::HTTP_OK, $shopContext)
             );
+
+            // An update without shopIds keeps the association
+            $feature['names'] = [
+                'en-US' => 'Renamed in ' . count($shopIds) . ' shops EN',
+                'fr-FR' => 'Renamed in ' . count($shopIds) . ' shops FR',
+            ];
+            $expectedFeature = array_replace($feature, ['shopIds' => $shopIds]);
+            $this->assertEquals(
+                $expectedFeature,
+                $this->partialUpdateItem('/features/' . $featureId, ['names' => $feature['names']], ['feature_write'], Response::HTTP_OK, $shopContext)
+            );
+            $this->assertEquals(
+                $expectedFeature,
+                $this->getItem('/features/' . $featureId, ['feature_read'], Response::HTTP_OK, $shopContext)
+            );
         }
     }
 }

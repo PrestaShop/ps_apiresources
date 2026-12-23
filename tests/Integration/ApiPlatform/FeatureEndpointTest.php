@@ -212,13 +212,24 @@ class FeatureEndpointTest extends ApiTestCase
     public function testInvalidIntegerLists(): void
     {
         $feature = $this->createItem('/features', [
-            'names' => ['en-US' => 'Feature with invalid shops'],
+            'names' => [
+                'en-US' => 'Feature with invalid shops EN',
+                'fr-FR' => 'Feature with invalid shops FR',
+            ],
             'shopIds' => [1],
         ], ['feature_write']);
 
         $this->assertIntegerListRejected(Request::METHOD_DELETE, '/features/bulk-delete', 'featureIds', ['feature_write']);
         $this->assertIntegerListRejected(Request::METHOD_POST, '/features', 'shopIds', ['feature_write']);
         $this->assertIntegerListRejected(Request::METHOD_PATCH, '/features/' . $feature['featureId'], 'shopIds', ['feature_write']);
+
+        $emptyListErrors = $this->partialUpdateItem('/features/' . $feature['featureId'], ['shopIds' => []], ['feature_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            [
+                'propertyPath' => 'shopIds',
+                'message' => 'This value should not be blank.',
+            ],
+        ], $emptyListErrors);
     }
 
     private function expectedFeature(int $featureId, array $overrides = []): array
