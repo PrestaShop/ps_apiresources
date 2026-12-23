@@ -204,10 +204,21 @@ class FeatureEndpointTest extends ApiTestCase
         ], $validationErrorsResponse);
     }
 
+    public function testUpdateUnknownFeature(): void
+    {
+        $this->partialUpdateItem('/features/999999', ['names' => ['en-US' => 'Unknown feature']], ['feature_write'], Response::HTTP_NOT_FOUND);
+    }
+
     public function testInvalidIntegerLists(): void
     {
+        $feature = $this->createItem('/features', [
+            'names' => ['en-US' => 'Feature with invalid shops'],
+            'shopIds' => [1],
+        ], ['feature_write']);
+
         $this->assertIntegerListRejected(Request::METHOD_DELETE, '/features/bulk-delete', 'featureIds', ['feature_write']);
         $this->assertIntegerListRejected(Request::METHOD_POST, '/features', 'shopIds', ['feature_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PATCH, '/features/' . $feature['featureId'], 'shopIds', ['feature_write']);
     }
 
     private function expectedFeature(int $featureId, array $overrides = []): array
