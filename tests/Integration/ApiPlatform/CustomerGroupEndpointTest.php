@@ -32,6 +32,12 @@ class CustomerGroupEndpointTest extends ApiTestCase
 {
     public static function setUpBeforeClass(): void
     {
+        if (self::isVersionUnder('9.3.0')) {
+            static::markTestSkipped('The customer group endpoints require PrestaShop 9.3.0');
+
+            return;
+        }
+
         parent::setUpBeforeClass();
         DatabaseDump::restoreTables(['group', 'group_lang', 'group_reduction', 'group_shop', 'category_group']);
         // Pre-create the API Client with the needed scopes, this way we reduce the number of created API Clients
@@ -82,23 +88,10 @@ class CustomerGroupEndpointTest extends ApiTestCase
             ],
             'reductionPercent' => 10.3,
             'displayPriceTaxExcluded' => true,
-            'showPrice' => true,
+            'showPrices' => true,
         ];
 
-        // The shops of the context are the default value of shopIds from PrestaShop 9.2.0, it is required before
-        if (!self::isVersionAtLeast('9.2.0')) {
-            $validationErrorsResponse = $this->createItem('/customers/groups', $postData, ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            $this->assertIsArray($validationErrorsResponse);
-            $this->assertValidationErrors([
-                [
-                    'propertyPath' => 'shopIds',
-                    'message' => 'This value should not be null.',
-                ],
-            ], $validationErrorsResponse);
-
-            return;
-        }
-
+        // The shops of the context are the default value of shopIds
         $customerGroup = $this->createItem('/customers/groups', $postData, ['customer_group_write']);
         $this->assertArrayHasKey('customerGroupId', $customerGroup);
         $customerGroupId = $customerGroup['customerGroupId'];
@@ -115,24 +108,16 @@ class CustomerGroupEndpointTest extends ApiTestCase
             'reductionPercent' => 10,
         ], ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertIsArray($validationErrorsResponse);
-        $expectedErrors = [
+        $this->assertValidationErrors([
             [
                 'propertyPath' => 'displayPriceTaxExcluded',
                 'message' => 'This value should not be null.',
             ],
             [
-                'propertyPath' => 'showPrice',
+                'propertyPath' => 'showPrices',
                 'message' => 'This value should not be null.',
             ],
-        ];
-        // Before PrestaShop 9.2.0 the shops of the context are not a default value
-        if (!self::isVersionAtLeast('9.2.0')) {
-            $expectedErrors[] = [
-                'propertyPath' => 'shopIds',
-                'message' => 'This value should not be null.',
-            ];
-        }
-        $this->assertValidationErrors($expectedErrors, $validationErrorsResponse);
+        ], $validationErrorsResponse);
 
         // The reduction is checked by the core command
         $this->createItem('/customers/groups', [
@@ -141,9 +126,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
             ],
             'reductionPercent' => 150,
             'displayPriceTaxExcluded' => false,
-            'showPrice' => true,
-            // Required before PrestaShop 9.2.0
-            'shopIds' => [1],
+            'showPrices' => true,
         ], ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
@@ -155,7 +138,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
             ],
             'reductionPercent' => 10,
             'displayPriceTaxExcluded' => false,
-            'showPrice' => true,
+            'showPrices' => true,
         ];
         $this->createItem('/customers/groups', ['shopIds' => [999]] + $postData, ['customer_group_write'], Response::HTTP_NOT_FOUND);
         $this->createItem('/customers/groups', ['shopIds' => [0]] + $postData, ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -175,10 +158,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
     {
         $defaultGroupId = (int) \Configuration::get('PS_CUSTOMER_GROUP');
 
-        // The core refuses a default group from PrestaShop 9.3.0; before, the legacy model throws an exception
-        // the core does not map: the request answers 500 and the group is not deleted either
-        $expectedStatus = self::isVersionAtLeast('9.3.0') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_INTERNAL_SERVER_ERROR;
-        $this->deleteItem('/customers/groups/' . $defaultGroupId, ['customer_group_write'], $expectedStatus);
+        $this->deleteItem('/customers/groups/' . $defaultGroupId, ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         // The fixture has no French name (group_lang is restored after the language is added), and the US
         // localization pack of the test shop displays the prices of the default groups tax excluded
         $this->assertEquals(
@@ -189,7 +169,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
                 ],
                 'reductionPercent' => 0.0,
                 'displayPriceTaxExcluded' => true,
-                'showPrice' => true,
+                'showPrices' => true,
                 'shopIds' => [1],
             ],
             $this->getItem('/customers/groups/' . $defaultGroupId, ['customer_group_read'])
@@ -207,7 +187,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
             ],
             'reductionPercent' => 10.3,
             'displayPriceTaxExcluded' => true,
-            'showPrice' => true,
+            'showPrices' => true,
             'shopIds' => [1],
         ];
         $customerGroup = $this->createItem('/customers/groups', $postData, ['customer_group_write']);
@@ -251,7 +231,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
                 ],
                 'reductionPercent' => 10.3,
                 'displayPriceTaxExcluded' => false,
-                'showPrice' => true,
+                'showPrices' => true,
                 'shopIds' => [1],
             ],
             $updatedCustomerGroup
@@ -267,16 +247,14 @@ class CustomerGroupEndpointTest extends ApiTestCase
                 ],
                 'reductionPercent' => 5.5,
                 'displayPriceTaxExcluded' => false,
-                'showPrice' => true,
+                'showPrices' => true,
                 'shopIds' => [1],
             ],
             $this->partialUpdateItem('/customers/groups/' . $customerGroupId, ['reductionPercent' => 5.5], ['customer_group_write'])
         );
 
-        // The reduction is checked by the core command since PrestaShop 9.2.2
-        if (self::isVersionAtLeast('9.2.2')) {
-            $this->partialUpdateItem('/customers/groups/' . $customerGroupId, ['reductionPercent' => 150], ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
+        // The reduction is checked by the core command
+        $this->partialUpdateItem('/customers/groups/' . $customerGroupId, ['reductionPercent' => 150], ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         // No new group
         $newItemsCount = $this->countItems('/customers/groups', ['customer_group_read']);
@@ -305,7 +283,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
                 ],
                 'reductionPercent' => 5.5,
                 'displayPriceTaxExcluded' => false,
-                'showPrice' => true,
+                'showPrices' => true,
                 'shopIds' => [1],
             ],
             $customerGroup
@@ -336,7 +314,7 @@ class CustomerGroupEndpointTest extends ApiTestCase
             'name' => 'new_test1',
             'reductionPercent' => 5.5,
             'customers' => 0,
-            'showPrice' => true,
+            'showPrices' => true,
         ], $testCustomerGroup);
 
         // Sorting and filters use the API field names

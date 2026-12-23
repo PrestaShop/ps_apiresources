@@ -44,8 +44,8 @@ class CustomerGroupMultiShopEndpointTest extends ApiTestCase
 
     public static function setUpBeforeClass(): void
     {
-        if (self::isVersionUnder('9.2.0')) {
-            static::markTestSkipped('The context default values require PrestaShop 9.2.0');
+        if (self::isVersionUnder('9.3.0')) {
+            static::markTestSkipped('The customer group endpoints require PrestaShop 9.3.0');
 
             return;
         }
@@ -98,15 +98,6 @@ class CustomerGroupMultiShopEndpointTest extends ApiTestCase
         // No endpoint sets the default groups of a shop
         self::updateConfiguration('PS_CUSTOMER_GROUP', $customerGroupId, ShopConstraint::shop(self::$secondShopId));
 
-        if (self::isVersionUnder('9.3.0')) {
-            // Before PrestaShop 9.3.0, only the default groups of the context shop are checked: the group is deleted
-            // and the second shop is left with a default group that no longer exists
-            $this->deleteItem('/customers/groups/' . $customerGroupId, ['customer_group_write'], Response::HTTP_NO_CONTENT, $defaultShopContext);
-            $this->getItem('/customers/groups/' . $customerGroupId, ['customer_group_read'], Response::HTTP_NOT_FOUND, $defaultShopContext);
-
-            return;
-        }
-
         $this->deleteItem('/customers/groups/' . $customerGroupId, ['customer_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY, $defaultShopContext);
         $this->assertEquals(
             $expectedCustomerGroup,
@@ -151,7 +142,7 @@ class CustomerGroupMultiShopEndpointTest extends ApiTestCase
             ],
             'reductionPercent' => 5,
             'displayPriceTaxExcluded' => false,
-            'showPrice' => true,
+            'showPrices' => true,
         ];
     }
 }
