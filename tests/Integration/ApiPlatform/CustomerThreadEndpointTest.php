@@ -331,7 +331,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
         ], $validationErrors);
 
         // Nothing was saved
-        $this->assertCount(1, $this->getDetails($customerThreadId)['messages']);
+        $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
     }
 
     /**
@@ -355,7 +355,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
         );
 
         // Nothing was saved
-        $this->assertCount(1, $this->getDetails($customerThreadId)['messages']);
+        $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
     }
 
     public function testDeleteCustomerThread(): void
@@ -419,7 +419,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
             ['customer_service_read'],
             Response::HTTP_NOT_FOUND
         );
-        $this->assertSame($keptThreadId, $this->getDetails($keptThreadId)['customerThreadId']);
+        $this->assertEquals($this->expectedDetails($keptThreadId), $this->getDetails($keptThreadId));
     }
 
     public function testInvalidIntegerLists(): void
