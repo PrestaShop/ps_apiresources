@@ -30,7 +30,8 @@ class StoreEndpointTest extends ApiTestCase
 {
     private const STORE_TABLES = ['store', 'store_lang', 'store_shop'];
 
-    // The store commands exist from PrestaShop 9.3.0 (PrestaShop#41414)
+    // The create and edit commands and the complete query result exist from PrestaShop 9.3.0 (PrestaShop#41414), the
+    // toggle, delete and bulk operations work on every core
     private const COMMANDS_VERSION = '9.3.0';
 
     // Checked as strings before the typed regex and clean HTML validators, which throw on another type
@@ -52,7 +53,11 @@ class StoreEndpointTest extends ApiTestCase
     {
         parent::setUpBeforeClass();
         DatabaseDump::restoreTables(self::STORE_TABLES);
-        self::createApiClient(['store_read', 'store_write']);
+        $scopes = ['store_write'];
+        if (self::isVersionAtLeast(self::COMMANDS_VERSION)) {
+            $scopes[] = 'store_read';
+        }
+        self::createApiClient($scopes);
     }
 
     public static function tearDownAfterClass(): void
@@ -63,14 +68,14 @@ class StoreEndpointTest extends ApiTestCase
 
     public static function getProtectedEndpoints(): iterable
     {
-        yield 'get endpoint' => ['GET', '/stores/1'];
         yield 'toggle status endpoint' => ['PUT', '/stores/1/toggle-status'];
         yield 'delete endpoint' => ['DELETE', '/stores/1'];
         yield 'bulk update status endpoint' => ['PUT', '/stores/bulk-update-status'];
         yield 'bulk delete endpoint' => ['DELETE', '/stores/bulk-delete'];
-        // The create and update operations are filtered out on older cores, where they answer 404 instead of 401
+        // The create, get and update operations are filtered out on older cores, where they answer 404 instead of 401
         if (self::isVersionAtLeast(self::COMMANDS_VERSION)) {
             yield 'create endpoint' => ['POST', '/stores'];
+            yield 'get endpoint' => ['GET', '/stores/1'];
             yield 'update endpoint' => ['PATCH', '/stores/1'];
         }
     }
@@ -89,7 +94,7 @@ class StoreEndpointTest extends ApiTestCase
     public function testGetStore(): int
     {
         $storeId = $this->createFixtureStore();
-        $this->assertEquals($this->expectedStore($storeId), $this->getItem('/stores/' . $storeId, ['store_read']));
+        $this->assertEquals($this->expectedStore($storeId), $this->readStore($storeId));
 
         return $storeId;
     }
@@ -207,11 +212,11 @@ class StoreEndpointTest extends ApiTestCase
     {
         // The edit test may have changed the status of the fixture: the toggle flips whatever the current state is,
         // and changes nothing else
-        $expected = $this->getItem('/stores/' . $storeId, ['store_read']);
+        $expected = $this->readStore($storeId);
         $this->assertNull($this->updateItem('/stores/' . $storeId . '/toggle-status', null, ['store_write'], Response::HTTP_NO_CONTENT));
-        $this->assertEquals(array_replace($expected, ['enabled' => !$expected['enabled']]), $this->getItem('/stores/' . $storeId, ['store_read']));
+        $this->assertEquals(array_replace($expected, ['enabled' => !$expected['enabled']]), $this->readStore($storeId));
         $this->assertNull($this->updateItem('/stores/' . $storeId . '/toggle-status', null, ['store_write'], Response::HTTP_NO_CONTENT));
-        $this->assertEquals($expected, $this->getItem('/stores/' . $storeId, ['store_read']));
+        $this->assertEquals($expected, $this->readStore($storeId));
 
         return $storeId;
     }
@@ -223,7 +228,7 @@ class StoreEndpointTest extends ApiTestCase
     {
         // The endpoint returns an empty response and a 204 HTTP code
         $this->assertNull($this->deleteItem('/stores/' . $storeId, ['store_write']));
-        $this->getItem('/stores/' . $storeId, ['store_read'], Response::HTTP_NOT_FOUND);
+        $this->assertStoreNotFound($storeId);
     }
 
     /**
@@ -233,11 +238,11 @@ class StoreEndpointTest extends ApiTestCase
     {
         $storeIds = [$this->createFixtureStore(), $this->createFixtureStore()];
 
-        $expected = array_map(fn (int $storeId) => $this->getItem('/stores/' . $storeId, ['store_read']), $storeIds);
+        $expected = array_map(fn (int $storeId) => $this->readStore($storeId), $storeIds);
         $this->assertNull($this->updateItem('/stores/bulk-update-status', ['storeIds' => $storeIds, 'enabled' => false], ['store_write'], Response::HTTP_NO_CONTENT));
         foreach ($storeIds as $index => $storeId) {
             // Only the status changes
-            $this->assertEquals(array_replace($expected[$index], ['enabled' => false]), $this->getItem('/stores/' . $storeId, ['store_read']));
+            $this->assertEquals(array_replace($expected[$index], ['enabled' => false]), $this->readStore($storeId));
         }
 
         return $storeIds;
@@ -252,16 +257,16 @@ class StoreEndpointTest extends ApiTestCase
     {
         $this->assertNull($this->bulkDeleteItems('/stores/bulk-delete', ['storeIds' => $storeIds], ['store_write']));
         foreach ($storeIds as $storeId) {
-            $this->getItem('/stores/' . $storeId, ['store_read'], Response::HTTP_NOT_FOUND);
+            $this->assertStoreNotFound($storeId);
         }
     }
 
     public function testNotFoundStore(): void
     {
-        $this->getItem('/stores/999999', ['store_read'], Response::HTTP_NOT_FOUND);
         $this->deleteItem('/stores/999999', ['store_write'], Response::HTTP_NOT_FOUND);
         $this->updateItem('/stores/999999/toggle-status', null, ['store_write'], Response::HTTP_NOT_FOUND);
         if (self::isVersionAtLeast(self::COMMANDS_VERSION)) {
+            $this->getItem('/stores/999999', ['store_read'], Response::HTTP_NOT_FOUND);
             $this->partialUpdateItem('/stores/999999', ['city' => 'Nowhere'], ['store_write'], Response::HTTP_NOT_FOUND);
         }
     }
@@ -269,10 +274,10 @@ class StoreEndpointTest extends ApiTestCase
     public function testInvalidStoreId(): void
     {
         // The id passes the \d+ requirement and is refused by the value object: a mapped exception, no field list
-        $this->getItem('/stores/0', ['store_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->deleteItem('/stores/0', ['store_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->updateItem('/stores/0/toggle-status', null, ['store_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         if (self::isVersionAtLeast(self::COMMANDS_VERSION)) {
+            $this->getItem('/stores/0', ['store_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
             $this->partialUpdateItem('/stores/0', ['city' => 'Nowhere'], ['store_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
     }
@@ -466,6 +471,29 @@ class StoreEndpointTest extends ApiTestCase
     }
 
     /**
+     * The get endpoint requires PrestaShop 9.3.0, the legacy model stands in on the older cores.
+     */
+    private function readStore(int $storeId): array
+    {
+        if (self::isVersionAtLeast(self::COMMANDS_VERSION)) {
+            return $this->getItem('/stores/' . $storeId, ['store_read']);
+        }
+
+        $store = new \Store($storeId);
+
+        return ['storeId' => (int) $store->id, 'enabled' => (bool) $store->active];
+    }
+
+    private function assertStoreNotFound(int $storeId): void
+    {
+        if (self::isVersionAtLeast(self::COMMANDS_VERSION)) {
+            $this->getItem('/stores/' . $storeId, ['store_read'], Response::HTTP_NOT_FOUND);
+        } else {
+            $this->assertFalse(\Store::existsInDatabase($storeId, 'store'));
+        }
+    }
+
+    /**
      * The fixture goes through the API from PrestaShop 9.3.0; the older cores have no create command, the legacy
      * model stands in until 9.3.0 is the oldest supported core.
      */
@@ -545,8 +573,7 @@ class StoreEndpointTest extends ApiTestCase
     {
         $expected = array_replace(['storeId' => $storeId] + $this->getCreatePayload() + ['imageUrl' => null], $overrides);
         if (self::isVersionUnder(self::COMMANDS_VERSION)) {
-            // Before PrestaShop 9.3.0 the core query only returns the id and the status, the picture stays null
-            return ['storeId' => $expected['storeId'], 'enabled' => $expected['enabled'], 'imageUrl' => null];
+            return ['storeId' => $expected['storeId'], 'enabled' => $expected['enabled']];
         }
 
         return $expected;

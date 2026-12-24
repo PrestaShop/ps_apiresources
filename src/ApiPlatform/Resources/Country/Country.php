@@ -59,8 +59,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSQueryMapping: self::QUERY_MAPPING,
             CQRSCommandMapping: self::COMMAND_MAPPING,
             extraProperties: [
-                // The defaults of the back office form, applied before the validation from PrestaShop 9.2.0
-                // (the fields stay required on older versions)
+                'minVersion' => '9.2.0',
+                // The defaults of the back office form, applied before the validation
                 'defaultValues' => self::CREATE_DEFAULT_VALUES,
             ],
             openapi: new OpenApiOperation(
@@ -75,6 +75,9 @@ use Symfony\Component\Validator\Constraints as Assert;
             requirements: ['countryId' => '\d+'],
             CQRSQuery: GetCountryForEditing::class,
             scopes: ['country_read'],
+            extraProperties: [
+                'minVersion' => '9.2.0',
+            ],
             CQRSQueryMapping: self::QUERY_MAPPING,
         ),
         new CQRSPartialUpdate(
@@ -84,12 +87,14 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommand: EditCountryCommand::class,
             CQRSQuery: GetCountryForEditing::class,
             scopes: ['country_write'],
+            extraProperties: [
+                'minVersion' => '9.2.0',
+            ],
             CQRSQueryMapping: self::QUERY_MAPPING,
             CQRSCommandMapping: self::COMMAND_MAPPING,
             openapi: new OpenApiOperation(
                 summary: 'Update a country.',
-                description: 'Partial update: only the sent fields change. Before PrestaShop 9.2.0 the body must also '
-                    . 'carry names, the core edit command does not accept a partial body without it.',
+                description: 'Partial update: only the sent fields change.',
             ),
         ),
         new CQRSUpdate(
@@ -101,7 +106,6 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: ['country_write'],
             CQRSQueryMapping: self::QUERY_MAPPING,
             extraProperties: [
-                // The toggle command exists from PrestaShop 9.2.0
                 'minVersion' => '9.2.0',
             ],
             openapi: new OpenApiOperation(
@@ -126,7 +130,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ZoneException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         // Invalid ISO code, call prefix, zip code format or address format
         CountryConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
-        // The ISO code is unique from PrestaShop 9.2.0 (older versions create the duplicate silently)
+        // The ISO code is unique
         DuplicateCountryIsoCodeException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
         // The default country of the shop cannot be deleted (PrestaShop 9.2.2, a 500 before)
         CannotDeleteCountryException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
@@ -148,8 +152,7 @@ class Country
 
     #[ApiProperty(openapiContext: [
         'description' => 'ISO 3166-1 code of 2 or 3 letters: the creation stores it upper-cased, the update as sent. '
-            . 'PrestaShop 9.2.0 and later refuse a code already used by another country (422), older versions create '
-            . 'the duplicate.',
+            . 'A code already used by another country is refused (422).',
         'example' => 'FR',
     ])]
     #[Assert\NotBlank(groups: ['Create'])]
@@ -199,8 +202,7 @@ class Country
         'description' => 'Layout of the addresses of the country, one line per row of the address. The tokens are '
             . 'the address fields (firstname, lastname, company, vat_number, address1, address2, postcode, city, '
             . 'phone, dni...) and the pickers of a related entity (Country:name, State:name); firstname, lastname, '
-            . 'address1, city and Country:name are required. Stored and returned from PrestaShop 9.2.0, ignored on '
-            . 'write and empty on read before.',
+            . 'address1, city and Country:name are required.',
         'example' => "firstname lastname\naddress1\npostcode city\nCountry:name",
     ])]
     #[Assert\NotBlank(groups: ['Create'])]
@@ -227,12 +229,11 @@ class Country
      * @var int[]
      */
     #[ApiProperty(openapiContext: [
-        'description' => 'Shops associated with the country. On creation, optional from PrestaShop 9.2.0 where it '
-            . 'defaults to the shops of the context, required on older versions. The existence of the shops is '
-            . 'not checked.',
+        'description' => 'Shops associated with the country. On creation, optional: it defaults to the shops '
+            . 'of the context. The existence of the shops is not checked.',
         'example' => [1, 3],
     ])]
-    // Never fires from PrestaShop 9.2.0, the default value is set before the validation
+    // Never fires, the default value is set before the validation
     #[Assert\NotNull(groups: ['Create'])]
     #[Assert\NotBlank(allowNull: true)]
     #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]

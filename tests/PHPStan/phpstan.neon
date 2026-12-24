@@ -13,6 +13,7 @@ parameters:
 
 rules:
     - PsApiResourcesTest\PHPStan\ApiResourcePropertyTypeRule
+    - PsApiResourcesTest\PHPStan\ApiResourceFeatureFlagRule
     - PsApiResourcesTest\PHPStan\ApiResourceNormalizerRule
     - PsApiResourcesTest\PHPStan\ApiResourceOperationScopesRule
     - PsApiResourcesTest\PHPStan\ApiResourceProcessorProviderRule
