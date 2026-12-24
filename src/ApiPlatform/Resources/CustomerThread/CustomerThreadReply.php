@@ -26,16 +26,15 @@ use PrestaShop\PrestaShop\Core\Domain\CustomerService\Command\ReplyToCustomerThr
 use PrestaShop\PrestaShop\Core\Domain\CustomerService\Exception\CustomerServiceException;
 use PrestaShop\PrestaShop\Core\Domain\CustomerService\Exception\CustomerThreadNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Exception\EmployeeNotFoundException;
-use PrestaShopBundle\ApiPlatform\Metadata\CQRSUpdate;
+use PrestaShopBundle\ApiPlatform\Metadata\CQRSCreate;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     operations: [
-        new CQRSUpdate(
+        new CQRSCreate(
             uriTemplate: '/customer-threads/{customerThreadId}/messages',
             requirements: ['customerThreadId' => '\d+'],
-            read: false,
             validationContext: ['groups' => ['Default', 'Reply']],
             output: false,
             CQRSCommand: ReplyToCustomerThreadCommand::class,
@@ -55,7 +54,7 @@ class CustomerThreadReply
     #[ApiProperty(identifier: true)]
     public int $customerThreadId;
 
-    #[Assert\NotBlank(groups: ['Reply'])]
+    #[Assert\NotBlank(normalizer: 'trim', groups: ['Reply'])]
     public string $replyMessage;
 
     /**

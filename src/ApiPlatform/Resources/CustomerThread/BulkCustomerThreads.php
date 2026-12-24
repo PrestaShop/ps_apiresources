@@ -36,6 +36,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSDelete(
             uriTemplate: '/customer-threads/bulk-delete',
             output: false,
+            allowEmptyBody: false,
             CQRSCommand: BulkDeleteCustomerThreadCommand::class,
             scopes: ['customer_service_write'],
         ),
