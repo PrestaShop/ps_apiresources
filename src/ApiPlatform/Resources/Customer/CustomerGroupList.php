@@ -33,19 +33,23 @@ use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
     operations: [
         new PaginatedList(
             uriTemplate: '/customers/groups',
+            // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
+            extraProperties: [
+                'minVersion' => '9.3.0',
+            ],
             scopes: ['customer_group_read'],
             gridDataFactory: 'prestashop.core.grid.data.factory.customer_groups',
             ApiResourceMapping: [
                 '[id_group]' => '[customerGroupId]',
                 '[reduction]' => '[reductionPercent]',
-                '[show_prices]' => '[showPrice]',
+                '[show_prices]' => '[showPrices]',
                 '[members]' => '[customers]',
             ],
             filtersClass: CustomerGroupsFilters::class,
             filtersMapping: [
                 '[customerGroupId]' => '[id_group]',
                 '[reductionPercent]' => '[reduction]',
-                '[showPrice]' => '[show_prices]',
+                '[showPrices]' => '[show_prices]',
                 '[customers]' => '[members]',
             ],
         ),
@@ -62,5 +66,5 @@ class CustomerGroupList
 
     public int $customers;
 
-    public bool $showPrice;
+    public bool $showPrices;
 }
