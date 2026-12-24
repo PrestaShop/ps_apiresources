@@ -544,7 +544,10 @@ examples: [`MULTISHOP.md`](./MULTISHOP.md).
   whose domain is not settled, ships with `experimentalOperation: true`
   (exposed only when the experimental endpoints feature flag is on, or in
   debug mode) and
-  is graduated by removing it once the contract is complete.
+  is graduated by removing it once the contract is complete. An operation
+  of a page behind a core feature flag follows the state of that flag, the
+  CI checks it ([`VERSIONS.md`](./VERSIONS.md) → "Endpoints of a page behind
+  a feature flag").
 - Declare the default values a creation endpoint applies (matching the
   BO form's `default_empty_data` / untouched fields) with the
   `defaultValues` extra property (PrestaShop ≥ 9.2.0: the API injects

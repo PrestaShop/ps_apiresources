@@ -55,6 +55,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: [
                 'customer_group_read',
             ],
+            experimentalOperation: true,
             CQRSQueryMapping: self::QUERY_MAPPING,
         ),
         new CQRSCreate(
@@ -64,6 +65,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: [
                 'customer_group_write',
             ],
+            experimentalOperation: true,
             CQRSQueryMapping: self::QUERY_MAPPING,
             CQRSCommandMapping: [
                 '[groupId]' => '[customerGroupId]',
@@ -89,6 +91,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: [
                 'customer_group_write',
             ],
+            experimentalOperation: true,
             CQRSQueryMapping: self::QUERY_MAPPING,
             CQRSCommandMapping: [
                 '[names]' => '[localizedNames]',
@@ -105,6 +108,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: [
                 'customer_group_write',
             ],
+            experimentalOperation: true,
             // Here, we use query mapping to adapt URI parameters to the expected constructor parameter name
             CQRSCommandMapping: [
                 '[customerGroupId]' => '[groupId]',

@@ -47,6 +47,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             CQRSQuery: GetIndexedProductsCount::class,
             scopes: ['search_read'],
+            experimentalOperation: true,
             CQRSQueryMapping: self::QUERY_MAPPING,
             exceptionToStatus: [
                 SearchIndexationShopNotFoundException::class => Response::HTTP_NOT_FOUND,
@@ -77,6 +78,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommand: SearchIndexationCommand::class,
             CQRSQuery: GetIndexedProductsCount::class,
             scopes: ['search_write'],
+            experimentalOperation: true,
             CQRSCommandMapping: self::COMMAND_MAPPING,
             CQRSQueryMapping: self::QUERY_MAPPING,
             exceptionToStatus: [
