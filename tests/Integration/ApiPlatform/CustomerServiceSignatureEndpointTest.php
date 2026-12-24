@@ -22,6 +22,8 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Response;
+
 class CustomerServiceSignatureEndpointTest extends ApiTestCase
 {
     public static function setUpBeforeClass(): void
@@ -37,10 +39,15 @@ class CustomerServiceSignatureEndpointTest extends ApiTestCase
 
     public function testGetCustomerServiceSignature(): void
     {
-        $result = $this->getItem('/customer-services/signatures/1', ['customer_service_read']);
+        // The default signature of the installation, in English
+        $this->assertEquals([
+            'languageId' => 1,
+            'signature' => "Dear Customer,\r\n\r\nRegards,\r\nCustomer service",
+        ], $this->getItem('/customer-services/signatures/1', ['customer_service_read']));
+    }
 
-        $this->assertSame(1, $result['languageId']);
-        $this->assertArrayHasKey('signature', $result);
-        $this->assertIsString($result['signature']);
+    public function testInvalidLanguageIdIsRejected(): void
+    {
+        $this->getItem('/customer-services/signatures/0', ['customer_service_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 }

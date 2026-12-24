@@ -22,12 +22,18 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
 class CustomerThreadEndpointTest extends ApiTestCase
 {
     private const FIRST_MESSAGE = 'Hello, I have a question about my order.';
+
+    // Older than any reply, so the messages are always read in the same order
+    private const FIRST_MESSAGE_DATE = '2024-01-10 10:00:00';
+
+    private const REPLY = 'Thanks for reaching out, here is our reply.';
 
     private static int $originalMailMethod;
 
@@ -62,7 +68,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
     {
         yield 'get details endpoint' => ['GET', '/customer-threads/1/details'];
         yield 'set-status endpoint' => ['PUT', '/customer-threads/1/set-status'];
-        yield 'reply endpoint' => ['PUT', '/customer-threads/1/messages'];
+        yield 'reply endpoint' => ['POST', '/customer-threads/1/messages'];
         yield 'delete endpoint' => ['DELETE', '/customer-threads/1'];
         yield 'bulk delete endpoint' => ['DELETE', '/customer-threads/bulk-delete'];
     }
@@ -93,7 +99,9 @@ class CustomerThreadEndpointTest extends ApiTestCase
         $message->id_employee = 0;
         $message->message = self::FIRST_MESSAGE;
         $message->private = false;
-        $message->add();
+        $message->date_add = self::FIRST_MESSAGE_DATE;
+        $message->date_upd = self::FIRST_MESSAGE_DATE;
+        $message->add(false);
 
         return (int) $thread->id;
     }
@@ -103,29 +111,84 @@ class CustomerThreadEndpointTest extends ApiTestCase
         return $this->getItem('/customer-threads/' . $customerThreadId . '/details', ['customer_service_read']);
     }
 
+    /**
+     * The whole details of a seeded thread: the last message of the thread comes first in the timeline.
+     */
+    private function expectedDetails(int $customerThreadId, string $status = 'open', ?array $reply = null): array
+    {
+        $statusAction = static fn (string $action, string $label): array => [
+            'label' => $label,
+            'value' => $action,
+        ];
+        $timelineItem = static fn (string $recipient, string $message, string $date): array => [
+            'content' => 'Message to: <span class="badge badge-primary rounded">' . $recipient . '</span><br/>' . $message,
+            'icon' => 'email',
+            'arrow' => 'left',
+            'date' => $date,
+            'color' => '',
+            'relatedOrderId' => null,
+        ];
+
+        $details = [
+            'customerThreadId' => $customerThreadId,
+            'languageId' => 1,
+            'actions' => ('closed' === $status
+                ? ['open' => $statusAction('open', 'Re-open')]
+                : ['closed' => $statusAction('closed', 'Mark as "handled"')]
+            ) + [
+                'pending1' => $statusAction('pending1', 'Mark as "pending 1" (will be answered later)'),
+                'pending2' => $statusAction('pending2', 'Mark as "pending 2" (will be answered later)'),
+            ],
+            'customerInformation' => [
+                'customerId' => null,
+                'firstName' => null,
+                'lastName' => null,
+                'email' => 'thread-test@example.com',
+                'validatedOrdersCount' => null,
+                'validatedOrdersAmount' => null,
+                'customerSinceDate' => null,
+            ],
+            'contactName' => 'Webmaster',
+            'messages' => [
+                [
+                    'type' => 'customer',
+                    'message' => self::FIRST_MESSAGE,
+                    'date' => self::FIRST_MESSAGE_DATE,
+                    'employeeImage' => null,
+                    'employeeName' => null,
+                    'customerName' => null,
+                    'attachmentFile' => null,
+                    'productId' => null,
+                    'productName' => null,
+                ],
+            ],
+            'timeline' => ['timelineItems' => [$timelineItem('Webmaster', self::FIRST_MESSAGE, self::FIRST_MESSAGE_DATE)]],
+        ];
+
+        if (null !== $reply) {
+            $details['messages'][] = [
+                'type' => 'employee',
+                'message' => self::REPLY,
+                'date' => $reply['date'],
+                'employeeImage' => $reply['employeeImage'],
+                'employeeName' => 'Puffin Mummy',
+                'customerName' => null,
+                'attachmentFile' => null,
+                'productId' => null,
+                'productName' => null,
+            ];
+            // The thread belongs to no customer: the recipient of the reply has no name
+            array_unshift($details['timeline']['timelineItems'], $timelineItem('', self::REPLY, $reply['date']));
+        }
+
+        return $details;
+    }
+
     public function testGetCustomerThreadDetails(): void
     {
         $customerThreadId = $this->seedCustomerThread();
 
-        $thread = $this->getDetails($customerThreadId);
-
-        $this->assertEquals(
-            [
-                'customerThreadId',
-                'languageId',
-                'actions',
-                'customerInformation',
-                'contactName',
-                'messages',
-                'timeline',
-            ],
-            array_keys($thread)
-        );
-        $this->assertSame($customerThreadId, $thread['customerThreadId']);
-        $this->assertSame(1, $thread['languageId']);
-        $this->assertCount(1, $thread['messages']);
-        $this->assertSame('customer', $thread['messages'][0]['type']);
-        $this->assertSame(self::FIRST_MESSAGE, $thread['messages'][0]['message']);
+        $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
     }
 
     public function testGetNonExistentCustomerThreadDetails(): void
@@ -139,7 +202,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
 
         // An open thread offers the "close" action, a closed one offers "re-open" instead, so
         // the available actions are the read side of the status.
-        $this->assertSame(['closed', 'pending1', 'pending2'], array_keys($this->getDetails($customerThreadId)['actions']));
+        $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
 
         $this->updateItem(
             '/customer-threads/' . $customerThreadId . '/set-status',
@@ -148,7 +211,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
             Response::HTTP_NO_CONTENT
         );
 
-        $this->assertSame(['open', 'pending1', 'pending2'], array_keys($this->getDetails($customerThreadId)['actions']));
+        $this->assertEquals($this->expectedDetails($customerThreadId, 'closed'), $this->getDetails($customerThreadId));
     }
 
     public function testSetInvalidStatusIsRejected(): void
@@ -163,7 +226,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
         );
 
         // The rejected update must not have changed the status
-        $this->assertSame(['closed', 'pending1', 'pending2'], array_keys($this->getDetails($customerThreadId)['actions']));
+        $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
     }
 
     public function testSetBlankStatusIsRejected(): void
@@ -191,22 +254,58 @@ class CustomerThreadEndpointTest extends ApiTestCase
     {
         $customerThreadId = $this->seedCustomerThread();
 
-        $this->updateItem(
+        $this->createItem(
             '/customer-threads/' . $customerThreadId . '/messages',
             [
-                'replyMessage' => 'Thanks for reaching out, here is our reply.',
+                'replyMessage' => self::REPLY,
                 'employeeId' => 1,
             ],
             ['customer_service_write'],
             Response::HTTP_NO_CONTENT
         );
 
-        // The reply is observed through the details endpoint instead of counting rows in
-        // ps_customer_message.
-        // Messages are sorted by date: the seeded message and the reply can share the same second
-        $messages = $this->getDetails($customerThreadId)['messages'];
-        $this->assertCount(2, $messages);
-        $this->assertContains('Thanks for reaching out, here is our reply.', array_column($messages, 'message'));
+        // The reply is read through the details endpoint, sending it closed the thread
+        $details = $this->getDetails($customerThreadId);
+        $reply = $details['messages'][1] ?? [];
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $reply['date'] ?? '');
+        $this->assertStringEndsWith('.jpg', $reply['employeeImage'] ?? '');
+        $this->assertEquals($this->expectedDetails($customerThreadId, 'closed', $reply), $details);
+    }
+
+    public function testInvalidReplyIsRejected(): void
+    {
+        $customerThreadId = $this->seedCustomerThread();
+        $blankMessage = ['propertyPath' => 'replyMessage', 'message' => 'This value should not be blank.'];
+        $notPositiveEmployee = ['propertyPath' => 'employeeId', 'message' => 'This value should be positive.'];
+
+        foreach ([
+            [['replyMessage' => '', 'employeeId' => 1], $blankMessage],
+            [['replyMessage' => "  \n ", 'employeeId' => 1], $blankMessage],
+            [['replyMessage' => self::REPLY, 'employeeId' => 0], $notPositiveEmployee],
+            [['replyMessage' => self::REPLY, 'employeeId' => -1], $notPositiveEmployee],
+        ] as [$payload, $expectedError]) {
+            $validationErrors = $this->createItem(
+                '/customer-threads/' . $customerThreadId . '/messages',
+                $payload,
+                ['customer_service_write'],
+                Response::HTTP_UNPROCESSABLE_ENTITY
+            );
+            $this->assertIsArray($validationErrors);
+            $this->assertValidationErrors([$expectedError], $validationErrors);
+        }
+
+        // Nothing was saved
+        $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
+    }
+
+    public function testReplyToNonExistentCustomerThread(): void
+    {
+        $this->createItem(
+            '/customer-threads/999999/messages',
+            ['replyMessage' => self::REPLY, 'employeeId' => 1],
+            ['customer_service_write'],
+            Response::HTTP_NOT_FOUND
+        );
     }
 
     /**
@@ -216,7 +315,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
     {
         $customerThreadId = $this->seedCustomerThread();
 
-        $validationErrors = $this->updateItem(
+        $validationErrors = $this->createItem(
             '/customer-threads/' . $customerThreadId . '/messages',
             ['replyMessage' => 'A reply without employee.'],
             ['customer_service_write'],
@@ -245,7 +344,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
 
         $customerThreadId = $this->seedCustomerThread();
 
-        $this->updateItem(
+        $this->createItem(
             '/customer-threads/' . $customerThreadId . '/messages',
             [
                 'replyMessage' => 'A reply from an employee who does not exist.',
@@ -274,6 +373,11 @@ class CustomerThreadEndpointTest extends ApiTestCase
             ['customer_service_read'],
             Response::HTTP_NOT_FOUND
         );
+    }
+
+    public function testDeleteNonExistentCustomerThread(): void
+    {
+        $this->deleteItem('/customer-threads/999999', ['customer_service_write'], Response::HTTP_NOT_FOUND);
     }
 
     public function testBulkDeleteCustomerThreads(): void
@@ -318,23 +422,30 @@ class CustomerThreadEndpointTest extends ApiTestCase
         $this->assertSame($keptThreadId, $this->getDetails($keptThreadId)['customerThreadId']);
     }
 
-    public function testBulkDeleteInvalidCustomerThreadIdsIsRejected(): void
+    public function testInvalidIntegerLists(): void
     {
-        $customerThreadId = $this->seedCustomerThread();
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/customer-threads/bulk-delete', 'customerThreadIds', ['customer_service_write']);
+    }
 
+    public function testInvalidBulkDeleteIsRejected(): void
+    {
         $validationErrors = $this->bulkDeleteItems('/customer-threads/bulk-delete', [
-            'customerThreadIds' => [$customerThreadId, 0],
+            'customerThreadIds' => [],
         ], ['customer_service_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $this->assertIsArray($validationErrors);
         $this->assertValidationErrors([
             [
-                'propertyPath' => 'customerThreadIds[1]',
-                'message' => 'This value should be positive.',
+                'propertyPath' => 'customerThreadIds',
+                'message' => 'This value should not be blank.',
             ],
         ], $validationErrors);
 
-        // The validation runs before the command: nothing was deleted
-        $this->assertSame($customerThreadId, $this->getDetails($customerThreadId)['customerThreadId']);
+        // The validation runs before the command: the valid thread listed first is not deleted
+        $customerThreadId = $this->seedCustomerThread();
+        $this->bulkDeleteItems('/customer-threads/bulk-delete', [
+            'customerThreadIds' => [$customerThreadId, 0],
+        ], ['customer_service_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
     }
 }

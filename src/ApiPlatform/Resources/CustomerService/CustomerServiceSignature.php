@@ -25,7 +25,9 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\CustomerService;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use PrestaShop\PrestaShop\Core\Domain\CustomerService\Query\GetCustomerServiceSignature;
+use PrestaShop\PrestaShop\Core\Domain\Language\Exception\LanguageException;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
+use Symfony\Component\HttpFoundation\Response;
 
 #[ApiResource(
     operations: [
@@ -38,6 +40,9 @@ use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
             ],
             scopes: ['customer_service_read'],
         ),
+    ],
+    exceptionToStatus: [
+        LanguageException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class CustomerServiceSignature
