@@ -52,6 +52,26 @@ jobs:
             - name: Run PHP-CS-Fixer
               run: ./vendor/bin/php-cs-fixer fix --dry-run --diff --using-cache=no
 
+    # The endpoints of a page behind a feature flag are checked by PHPStan against FeatureFlagRegistry, which must
+    # follow the feature flags of the core
+    feature-flags:
+        name: Feature flags in sync with the core
+        runs-on: ubuntu-latest
+        steps:
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                php-version: '8.1'
+
+            - name: Checkout
+              uses: actions/checkout@v5
+
+            - name: Compare the registry with the core develop branch
+              run: |
+                curl -fsSL --retry 3 -o "$RUNNER_TEMP/feature_flag.xml" \
+                  https://raw.githubusercontent.com/PrestaShop/PrestaShop/develop/install-dev/data/xml/feature_flag.xml
+                php tests/check-feature-flags.php "$RUNNER_TEMP/feature_flag.xml"
+
     license-headers:
       name: Check license headers
       runs-on: ubuntu-latest

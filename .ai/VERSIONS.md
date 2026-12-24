@@ -66,8 +66,9 @@ A version-constrained endpoint needs matching test handling (see
   guard or a check that a later core adds is no dependency either: the
   endpoint stays available, its description states the difference per
   version and the test asserts the contract of each version
-  (`Country`: duplicate ISO code, unknown zone, default country, 3-letter
-  ISO code on creation).
+  (`Country`: unknown zone, default country, 3-letter ISO code on
+  creation, which differ before 9.2.2). The one exception is a page behind
+  a feature flag, see the next section.
 - An endpoint already shipped in a tagged release that gets gated behind
   a newer version disappears from the older cores. Weigh the loss, keep
   the operations that work everywhere (e.g. `POST /customers/{customerId}/carts`
@@ -113,6 +114,36 @@ that file on every request, back office and front office included, and
 any version of the module without it in the folder (an older release, a
 rollback) is a fatal error. Nothing of the module is loaded
 unconditionally by the core.
+
+## Endpoints of a page behind a feature flag
+
+A CQRS contract is stable when the page that uses it is. An operation
+whose command, query or grid serves a page behind a core feature flag
+(`install-dev/data/xml/feature_flag.xml`) follows the state of the flag:
+
+| Flag | Operation |
+|------|-----------|
+| beta | `experimentalOperation: true` (plus `minVersion` when a class requires it) |
+| stable | not experimental, `minVersion` = the version that made the flag stable, or later; none when the oldest supported core already has it stable (`carrier`) |
+| none (page fully migrated, flag removed) | no constraint from the flag |
+
+The older cores ship the same classes behind a beta flag, hence the
+`minVersion` even when the endpoint works there. The exception is a
+contract that was already final before the flag became stable: compare the
+command or query, its handler and its result between the core tags, then
+list the class (or grid) under `unchangedSince` in the registry with the
+version of its last change. It is decided per class, never by lowering
+`stability`, which would let through the classes of the page that did
+change (`DeleteCountryCommand` is unchanged since 9.0.3, the create, get
+and edit ones changed in 9.2.0).
+
+`tests/PHPStan/FeatureFlagRegistry.php` maps each flag to its stability,
+its CQRS classes and its grids. The `ApiResourceFeatureFlagRule` PHPStan
+rule fails on an operation that does not follow the table, and the
+"Feature flags in sync with the core" job fails when a flag is added or
+changes stability on the core `develop` branch. The registry is written by
+hand: when a flagged page uses a class outside the listed namespaces
+(`Product\Query\SearchProductsForFreeGift` for the discounts), add it.
 
 ## Features per core version
 

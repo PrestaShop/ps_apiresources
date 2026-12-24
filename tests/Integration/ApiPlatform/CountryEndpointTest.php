@@ -37,6 +37,9 @@ class CountryEndpointTest extends ApiTestCase
     // Same required tokens, different optional ones.
     private const UPDATED_ADDRESS_FORMAT = "firstname lastname\naddress1\npostcode city\nCountry:name";
 
+    // The create, get and update contracts changed in PrestaShop 9.2.0, the list and delete ones did not
+    private const EDITION_VERSION = '9.2.0';
+
     private const COUNTRY_TABLES = ['country', 'country_lang', 'country_shop', 'address_format'];
 
     public static function setUpBeforeClass(): void
@@ -54,13 +57,13 @@ class CountryEndpointTest extends ApiTestCase
 
     public static function getProtectedEndpoints(): iterable
     {
-        yield 'create endpoint' => ['POST', '/countries'];
-        yield 'get endpoint' => ['GET', '/countries/1'];
-        yield 'update endpoint' => ['PATCH', '/countries/1'];
         yield 'delete endpoint' => ['DELETE', '/countries/1'];
         yield 'list endpoint' => ['GET', '/countries'];
-        // The bulk operations are filtered out on older cores, where they answer 404 instead of 401
-        if (self::isVersionAtLeast('9.2.0')) {
+        // The other operations are filtered out on older cores, where they answer 404 instead of 401
+        if (self::isVersionAtLeast(self::EDITION_VERSION)) {
+            yield 'create endpoint' => ['POST', '/countries'];
+            yield 'get endpoint' => ['GET', '/countries/1'];
+            yield 'update endpoint' => ['PATCH', '/countries/1'];
             yield 'toggle status endpoint' => ['PUT', '/countries/1/toggle-status'];
             yield 'bulk update status endpoint' => ['PUT', '/countries/bulk-update-status'];
             yield 'bulk update zone endpoint' => ['PUT', '/countries/bulk-update-zone'];
@@ -70,6 +73,8 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testAddCountry(): int
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         $country = $this->createItem('/countries', $this->getCreatePayload(), ['country_write']);
         $this->assertEquals($this->expectedCountry($country['countryId']), $country);
 
@@ -107,13 +112,8 @@ class CountryEndpointTest extends ApiTestCase
         // The persisted state matches the PATCH response
         $this->assertEquals($expected, $this->getItem('/countries/' . $countryId, ['country_read']));
 
-        // A partial update with one field leaves the others untouched; before PrestaShop 9.2.0 the core edit command
-        // needs names in every body (its getter is not nullable)
-        $singleField = ['callPrefix' => 998];
-        if (self::isVersionUnder('9.2.0')) {
-            $singleField['names'] = $patchData['names'];
-        }
-        $updated = $this->partialUpdateItem('/countries/' . $countryId, $singleField, ['country_write']);
+        // A partial update with one field leaves the others untouched
+        $updated = $this->partialUpdateItem('/countries/' . $countryId, ['callPrefix' => 998], ['country_write']);
         $this->assertEquals($this->expectedCountry($countryId, $patchData + ['callPrefix' => 998]), $updated);
 
         return $countryId;
@@ -180,8 +180,7 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testToggleCountryStatus(): void
     {
-        // The toggle command exists from PrestaShop 9.2.0
-        $this->markTestSkippedByMinVersion('9.2.0');
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
 
         $countryId = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XL', 'callPrefix' => 984]), ['country_write'])['countryId'];
 
@@ -198,48 +197,57 @@ class CountryEndpointTest extends ApiTestCase
         $this->deleteItem('/countries/' . $countryId, ['country_write']);
     }
 
+    public function testListAndDeleteInstalledCountry(): void
+    {
+        // Runs on every core, on a country of the default data
+        $countries = $this->listItems('/countries', ['country_read'], ['isoCode' => 'NZ']);
+        $this->assertSame(1, $countries['totalItems']);
+        $this->assertSame('NZ', $countries['items'][0]['isoCode']);
+
+        $this->assertNull($this->deleteItem('/countries/' . $countries['items'][0]['countryId'], ['country_write']));
+        $this->assertSame(0, $this->listItems('/countries', ['country_read'], ['isoCode' => 'NZ'])['totalItems']);
+    }
+
     public function testNotFoundCountry(): void
     {
-        $this->getItem('/countries/999999', ['country_read'], Response::HTTP_NOT_FOUND);
-        $this->partialUpdateItem('/countries/999999', ['enabled' => true], ['country_write'], Response::HTTP_NOT_FOUND);
         $this->deleteItem('/countries/999999', ['country_write'], Response::HTTP_NOT_FOUND);
+        if (self::isVersionAtLeast(self::EDITION_VERSION)) {
+            $this->getItem('/countries/999999', ['country_read'], Response::HTTP_NOT_FOUND);
+            $this->partialUpdateItem('/countries/999999', ['enabled' => true], ['country_write'], Response::HTTP_NOT_FOUND);
+        }
     }
 
     public function testInvalidCountryId(): void
     {
         // The id passes the \d+ requirement and is refused by the value object: a mapped exception, no field list
-        $this->getItem('/countries/0', ['country_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->partialUpdateItem('/countries/0', ['enabled' => true], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->deleteItem('/countries/0', ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        if (self::isVersionAtLeast(self::EDITION_VERSION)) {
+            $this->getItem('/countries/0', ['country_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            $this->partialUpdateItem('/countries/0', ['enabled' => true], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
     }
 
     public function testAddCountryWithInvalidData(): void
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         $response = $this->createItem('/countries', ['isoCode' => ''], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        // From PrestaShop 9.2.0 the default values of the form are applied before the validation,
-        // older cores require every field
-        $defaultsApplied = self::isVersionAtLeast('9.2.0');
+        // The default values of the form are applied before the validation: only the fields without default are required
         $notNull = ['message' => 'This value should not be null.'];
-        $expectedErrors = array_values(array_filter([
+        $this->assertValidationErrors([
             ['propertyPath' => 'names', 'message' => 'The field names is required at least in your default language.'],
             ['propertyPath' => 'isoCode', 'message' => 'This value should not be blank.'],
             ['propertyPath' => 'callPrefix'] + $notNull,
-            $defaultsApplied ? null : ['propertyPath' => 'defaultCurrencyId'] + $notNull,
             ['propertyPath' => 'zoneId'] + $notNull,
-            $defaultsApplied ? null : ['propertyPath' => 'needZipCode'] + $notNull,
             ['propertyPath' => 'addressFormat', 'message' => 'This value should not be blank.'],
-            $defaultsApplied ? null : ['propertyPath' => 'enabled'] + $notNull,
-            $defaultsApplied ? null : ['propertyPath' => 'containsStates'] + $notNull,
-            $defaultsApplied ? null : ['propertyPath' => 'needIdNumber'] + $notNull,
-            $defaultsApplied ? null : ['propertyPath' => 'displayTaxLabel'] + $notNull,
-            $defaultsApplied ? null : ['propertyPath' => 'shopIds'] + $notNull,
-        ]));
-        $this->assertValidationErrors($expectedErrors, $response);
+        ], $response);
     }
 
     public function testAddCountryWithInvalidValues(): void
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         $response = $this->createItem('/countries', $this->getCreatePayload([
             'isoCode' => 'ZZZZ',
             'callPrefix' => -1,
@@ -270,6 +278,8 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testCountryWithThreeLetterIsoCode(): void
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         // The creation keeps the 3 letters from PrestaShop 9.2.2, older versions keep the first 2
         $expectedIsoCode = self::isVersionAtLeast('9.2.2') ? 'XAB' : 'XA';
         $country = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XAB', 'callPrefix' => 997]), ['country_write']);
@@ -278,12 +288,7 @@ class CountryEndpointTest extends ApiTestCase
         $this->assertSame($expectedIsoCode, $this->getItem('/countries/' . $countryId, ['country_read'])['isoCode']);
 
         // The update accepts 3 letters on every version, the workaround for the older creations
-        $patchData = ['isoCode' => 'XAC'];
-        if (self::isVersionUnder('9.2.0')) {
-            // The older core edit command needs names in every body
-            $patchData['names'] = $this->getCreatePayload()['names'];
-        }
-        $this->assertSame('XAC', $this->partialUpdateItem('/countries/' . $countryId, $patchData, ['country_write'])['isoCode']);
+        $this->assertSame('XAC', $this->partialUpdateItem('/countries/' . $countryId, ['isoCode' => 'XAC'], ['country_write'])['isoCode']);
         $this->assertSame('XAC', $this->getItem('/countries/' . $countryId, ['country_read'])['isoCode']);
         $this->partialUpdateItem('/countries/' . $countryId, ['isoCode' => 'XABC'], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
@@ -292,6 +297,8 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testEditCountryWithInvalidValues(): void
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         $countryId = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XX', 'callPrefix' => 996]), ['country_write'])['countryId'];
 
         $response = $this->partialUpdateItem('/countries/' . $countryId, [
@@ -310,16 +317,16 @@ class CountryEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'isoCode', 'message' => 'This value should not be blank.'],
         ], $response);
-        if (self::isVersionAtLeast('9.2.0')) {
-            // Refused by the core handler, a mapped exception without field list (older cores ignore the format on write)
-            $this->partialUpdateItem('/countries/' . $countryId, ['addressFormat' => ''], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
+        // Refused by the core handler, a mapped exception without field list
+        $this->partialUpdateItem('/countries/' . $countryId, ['addressFormat' => ''], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $this->deleteItem('/countries/' . $countryId, ['country_write']);
     }
 
     public function testAddCountryWithUnknownZone(): void
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         if (self::isVersionUnder('9.2.2')) {
             // Older cores store the unknown zone id
             $country = $this->createItem('/countries', $this->getCreatePayload(['zoneId' => 999999]), ['country_write']);
@@ -339,16 +346,9 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testAddCountryWithDuplicateIsoCode(): void
     {
-        if (self::isVersionUnder('9.2.0')) {
-            // Older cores create the duplicate
-            $country = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'FR']), ['country_write']);
-            $this->assertEquals('FR', $country['isoCode']);
-            $this->deleteItem('/countries/' . $country['countryId'], ['country_write']);
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
 
-            return;
-        }
-
-        // The ISO code is unique from PrestaShop 9.2.0
+        // The ISO code is unique
         $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'FR']), ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $countryId = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XV', 'callPrefix' => 994]), ['country_write'])['countryId'];
@@ -364,23 +364,15 @@ class CountryEndpointTest extends ApiTestCase
         // the core does not map: the request answers 500 and the country is not deleted either
         $expectedStatus = self::isVersionAtLeast('9.2.2') ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_INTERNAL_SERVER_ERROR;
         $this->deleteItem('/countries/' . $defaultCountryId, ['country_write'], $expectedStatus);
-        $this->assertEquals($defaultCountryId, $this->getItem('/countries/' . $defaultCountryId, ['country_read'])['countryId']);
+        $this->assertSame(1, $this->listItems('/countries', ['country_read'], ['countryId' => $defaultCountryId])['totalItems']);
     }
 
     public function testAddCountryWithoutShopIds(): void
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         $payload = $this->getCreatePayload(['isoCode' => 'XU', 'callPrefix' => 993]);
         unset($payload['shopIds']);
-
-        if (self::isVersionUnder('9.2.0')) {
-            // No default value on older cores: the field is required
-            $response = $this->createItem('/countries', $payload, ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-            $this->assertValidationErrors([
-                ['propertyPath' => 'shopIds', 'message' => 'This value should not be null.'],
-            ], $response);
-
-            return;
-        }
 
         // The shops of the context are the default
         $country = $this->createItem('/countries', $payload, ['country_write']);
@@ -395,8 +387,7 @@ class CountryEndpointTest extends ApiTestCase
      */
     public function testAddCountryWithInvalidAddressFormat(string $invalidFormat, array $expectedErrors): void
     {
-        // The address format is checked by the core from PrestaShop 9.2.0
-        $this->markTestSkippedByMinVersion('9.2.0');
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
 
         $response = $this->createItem('/countries', $this->getCreatePayload(['addressFormat' => $invalidFormat]), ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertValidationErrors($expectedErrors, $response);
@@ -409,7 +400,7 @@ class CountryEndpointTest extends ApiTestCase
      */
     public function testEditCountryWithInvalidAddressFormat(string $invalidFormat, array $expectedErrors): void
     {
-        $this->markTestSkippedByMinVersion('9.2.0');
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
 
         $countryId = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XT', 'callPrefix' => 992]), ['country_write'])['countryId'];
 
@@ -472,7 +463,7 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testBulkUpdateStatusCountries(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.0');
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
 
         $first = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XS', 'callPrefix' => 991]), ['country_write'])['countryId'];
         $second = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XR', 'callPrefix' => 990]), ['country_write'])['countryId'];
@@ -511,7 +502,7 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testBulkUpdateZoneCountries(): void
     {
-        $this->markTestSkippedByMinVersion('9.2.0');
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
 
         $first = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XQ', 'callPrefix' => 989]), ['country_write'])['countryId'];
         $second = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XP', 'callPrefix' => 988]), ['country_write'])['countryId'];
@@ -550,8 +541,7 @@ class CountryEndpointTest extends ApiTestCase
 
     public function testBulkDeleteCountries(): void
     {
-        // The bulk command exists from PrestaShop 9.2.0
-        $this->markTestSkippedByMinVersion('9.2.0');
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
 
         $first = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XO', 'callPrefix' => 987]), ['country_write'])['countryId'];
         $second = $this->createItem('/countries', $this->getCreatePayload(['isoCode' => 'XN', 'callPrefix' => 986]), ['country_write'])['countryId'];
@@ -646,18 +636,14 @@ class CountryEndpointTest extends ApiTestCase
      */
     private function expectedCountry(int $countryId, array $overrides = []): array
     {
-        $expected = array_replace(['countryId' => $countryId] + $this->getCreatePayload(), $overrides);
-        // Before PrestaShop 9.2.0 the handlers ignore the address format and the query returns an empty string
-        $expected['addressFormat'] = self::isVersionAtLeast('9.2.0') ? $expected['addressFormat'] : '';
-
-        return $expected;
+        return array_replace(['countryId' => $countryId] + $this->getCreatePayload(), $overrides);
     }
 
     public function testInvalidIntegerLists(): void
     {
+        $this->markTestSkippedByMinVersion(self::EDITION_VERSION);
+
         $this->assertIntegerListRejected(Request::METHOD_POST, '/countries', 'shopIds', ['country_write']);
-        if (self::isVersionAtLeast('9.2.0')) {
-            $this->assertIntegerListRejected(Request::METHOD_PUT, '/countries/bulk-update-zone', 'countryIds', ['country_write']);
-        }
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/countries/bulk-update-zone', 'countryIds', ['country_write']);
     }
 }

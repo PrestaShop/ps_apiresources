@@ -38,6 +38,7 @@ use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
                 'minVersion' => '9.3.0',
             ],
             scopes: ['customer_group_read'],
+            experimentalOperation: true,
             gridDataFactory: 'prestashop.core.grid.data.factory.customer_groups',
             ApiResourceMapping: [
                 '[id_group]' => '[customerGroupId]',

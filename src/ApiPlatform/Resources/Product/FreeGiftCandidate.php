@@ -43,6 +43,7 @@ use Symfony\Component\HttpFoundation\Response;
             paginationEnabled: false,
             CQRSQuery: SearchProductsForFreeGift::class,
             scopes: ['product_read'],
+            experimentalOperation: true,
             CQRSQueryMapping: [
                 '[_context][langId]' => '[languageId]',
                 '[_context][shopId]' => '[shopId]',
