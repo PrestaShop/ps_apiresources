@@ -71,9 +71,9 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommandMapping: self::COMMAND_MAPPING,
             openapi: new OpenApiOperation(
                 summary: 'Update a profile.',
-                description: 'Replaces the names of the profile, and returns it. names is required and must carry the '
-                    . 'default language: the core replaces every language, a language not sent takes the name sent for '
-                    . 'the default language.',
+                description: 'Updates the names of the profile, and returns it. names is required. From PrestaShop '
+                    . '9.3.0 a language not sent is unchanged. Before, names must carry the default language, and a '
+                    . 'language not sent takes the name sent for the default language.',
             ),
         ),
         new CQRSDelete(
@@ -95,9 +95,10 @@ class Profile
     public int $profileId;
 
     /**
-     * EditProfileHandler replaces the whole name array: EditProfileCommand requires it (NotNull on Update, a 422 instead
-     * of the 400 of a missing constructor argument), a language not sent takes the name of the default language, and an
-     * update without the default language passes DefaultLanguage and is refused by the handler (ProfileException, 422).
+     * Before 9.3.0 EditProfileCommand requires the names (NotNull on Update, a 422 instead of the 400 of a missing
+     * constructor argument) and EditProfileHandler replaces all of them: a language not sent takes the name of the
+     * default language, and an update without the default language passes DefaultLanguage and is refused by the handler
+     * (ProfileException, 422). From 9.3.0 a language not sent is unchanged.
      */
     #[LocalizedValue]
     #[DefaultLanguage(groups: ['Create'], fieldName: 'names')]

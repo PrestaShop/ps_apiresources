@@ -130,7 +130,7 @@ class ProfileEndpointTest extends ApiTestCase
             ],
         ], $response);
 
-        // The core replaces every language: a language not sent takes the name sent for the default language
+        // A language not sent is unchanged from 9.3.0, before it takes the name sent for the default language
         $response = $this->partialUpdateItem('/profiles/' . $profileId, [
             'names' => [
                 'en-US' => 'Profile En Only',
@@ -140,7 +140,7 @@ class ProfileEndpointTest extends ApiTestCase
             'profileId' => $profileId,
             'names' => [
                 'en-US' => 'Profile En Only',
-                'fr-FR' => 'Profile En Only',
+                'fr-FR' => self::isVersionAtLeast('9.3.0') ? 'Profile Fr Updated' : 'Profile En Only',
             ],
         ];
         $this->assertEquals($expectedProfile, $response);
@@ -244,19 +244,20 @@ class ProfileEndpointTest extends ApiTestCase
             ],
         ], $response);
 
-        // DefaultLanguage skips an update without the default language key, EditProfileHandler then refuses the
-        // name array it would replace whole (ProfileException, mapped without field list)
+        // DefaultLanguage skips an update without the default language key. Before 9.3.0 EditProfileHandler then refuses
+        // the name array it would replace whole (ProfileException, mapped without field list)
+        $isPartialUpdate = self::isVersionAtLeast('9.3.0');
         $this->partialUpdateItem('/profiles/' . $profileId, [
             'names' => [
                 'fr-FR' => 'Profile Fr Only',
             ],
-        ], ['profile_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        ], ['profile_write'], $isPartialUpdate ? null : Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $this->assertEquals([
             'profileId' => $profileId,
             'names' => [
                 'en-US' => 'Profile To Keep En',
-                'fr-FR' => 'Profile To Keep Fr',
+                'fr-FR' => $isPartialUpdate ? 'Profile Fr Only' : 'Profile To Keep Fr',
             ],
         ], $this->getItem('/profiles/' . $profileId, ['profile_read']));
     }
