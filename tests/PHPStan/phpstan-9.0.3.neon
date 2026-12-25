@@ -74,3 +74,9 @@ parameters:
             message: "#Class .*Domain\\\\Search\\\\.* not found.#"
             identifier: class.notFound
             path: ../../src/ApiPlatform/Resources/SearchIndexation/SearchIndexation.php
+        # The permissions of one profile (query, command and TabNotFoundException) only exist since PrestaShop 9.3: the
+        # operations declare minVersion 9.3.0 so they are filtered out of the API on this core version.
+        -
+            message: "#Class .*(GetProfilePermissions|UpdateProfilePermissionsCommand|TabNotFoundException) not found.#"
+            identifier: class.notFound
+            path: ../../src/ApiPlatform/Resources/Profile/ProfilePermissions.php
