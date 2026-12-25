@@ -33,6 +33,10 @@ return RectorConfig::configure()
         __DIR__ . '/tests/Rector',
     ])
     ->withSkip([
+        ApiResourceUriTemplateRector::class => [
+            // The positions belong to the category (/categories/{categoryId}/products/positions), the resource is a product one
+            __DIR__ . '/src/ApiPlatform/Resources/Product/ProductPosition.php',
+        ],
         // Skip standard rector rules if you only want to run custom rules
     ])
     ->withRules([

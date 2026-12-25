@@ -262,6 +262,22 @@ class ProductMultiShopEndpointTest extends ApiTestCase
 
     /**
      * @depends testGetProductForSecondShopIsFailing
+     */
+    public function testChangeTypeForSecondShopIsFailing(int $productId): void
+    {
+        // The product is read back in the shop of the context, it is not associated with the second shop yet
+        $this->partialUpdateItem('/products/' . $productId . '/change-type', ['type' => ProductType::TYPE_STANDARD], ['product_write'], Response::HTTP_NOT_FOUND, [
+            'extra' => [
+                'parameters' => [
+                    'shopId' => self::$secondShopId,
+                ],
+            ],
+        ]);
+        $this->assertProductData($productId, self::$defaultProductData, $this->getProduct($productId, self::DEFAULT_SHOP_ID));
+    }
+
+    /**
+     * @depends testGetProductForSecondShopIsFailing
      *
      * @param int $productId
      *
