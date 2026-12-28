@@ -24,6 +24,8 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Carrier;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
+use Doctrine\DBAL\Exception\InvalidFieldNameException;
 use PrestaShop\PrestaShop\Core\Domain\Carrier\Exception\CarrierNotFoundException;
 use PrestaShop\PrestaShop\Core\Search\Filters\CarrierFilters;
 use PrestaShopBundle\ApiPlatform\Metadata\PaginatedList;
@@ -42,12 +44,20 @@ use Symfony\Component\HttpFoundation\Response;
             gridDataFactory: 'prestashop.core.grid.data.factory.carrier_decorator',
             filtersClass: CarrierFilters::class,
             filtersMapping: self::FILTERS_MAPPING,
+            openapi: new OpenApiOperation(
+                summary: 'List the carriers.',
+                description: 'Lists the carriers, ordered by position by default. The filter deliveryType matches exactly, '
+                    . 'and orderBy=deliveryType sorts on the same field. The filter and the sort need PrestaShop 9.3.0. On '
+                    . 'an older core the filter is ignored, the sort answers 422 and the field is null.',
+            ),
         ),
     ],
     // The nullable fields are part of the contract, they are listed with a null value rather than omitted
     normalizationContext: ['skip_null_values' => false],
     exceptionToStatus: [
         CarrierNotFoundException::class => Response::HTTP_NOT_FOUND,
+        // An unknown orderBy field reaches the SQL query of the list
+        InvalidFieldNameException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class CarrierList
@@ -61,6 +71,17 @@ class CarrierList
      * Shipping delay in the language of the list, null when the carrier has none in that language.
      */
     public ?string $delay;
+
+    /**
+     * Null before PrestaShop 9.3.0, where the carriers have no delivery type.
+     */
+    #[ApiProperty(openapiContext: [
+        'description' => 'Type of delivery the carrier performs, unspecified when the carrier does not say. Null before '
+            . 'PrestaShop 9.3.0.',
+        'example' => 'home_delivery',
+        'enum' => ['unspecified', 'home_delivery', 'store_pickup', 'pickup_point'],
+    ])]
+    public ?string $deliveryType = null;
 
     public bool $enabled;
 
@@ -86,6 +107,7 @@ class CarrierList
      */
     public const MAPPING = [
         '[id_carrier]' => '[carrierId]',
+        '[delivery_type]' => '[deliveryType]',
         '[active]' => '[enabled]',
         '[is_free]' => '[free]',
         '[external_module_name]' => '[moduleName]',
@@ -97,6 +119,7 @@ class CarrierList
      */
     public const FILTERS_MAPPING = [
         '[carrierId]' => '[id_carrier]',
+        '[deliveryType]' => '[delivery_type]',
         '[enabled]' => '[active]',
         '[free]' => '[is_free]',
         '[moduleName]' => '[external_module_name]',

@@ -105,7 +105,15 @@ class CarrierEndpointTest extends ApiTestCase
             'maxHeight' => 0,
             'maxDepth' => 0,
             'maxWeight' => 0,
-        ];
+        ] + $this->getDeliveryTypePayload('store_pickup');
+    }
+
+    /**
+     * The carriers have a delivery type since PrestaShop 9.3.0: older cores never return the field.
+     */
+    private function getDeliveryTypePayload(string $deliveryType): array
+    {
+        return self::isVersionAtLeast('9.3.0') ? ['deliveryType' => $deliveryType] : [];
     }
 
     public function testAddCarrier(): int
@@ -172,6 +180,51 @@ class CarrierEndpointTest extends ApiTestCase
         $this->assertEquals($expectedCarrier, $this->getItem('/carriers/' . $carrierId, ['carrier_read']));
 
         return $carrierId;
+    }
+
+    /**
+     * @depends testPartialUpdateCarrier
+     */
+    public function testUpdateCarrierDeliveryType(int $carrierId): void
+    {
+        $this->markTestSkippedByMinVersion('9.3.0');
+
+        $carrier = $this->getItem('/carriers/' . $carrierId, ['carrier_read']);
+        $this->assertSame('store_pickup', $carrier['deliveryType']);
+
+        $updatedCarrier = $this->createItem('/carriers/' . $carrierId, [
+            'deliveryType' => 'pickup_point',
+        ], ['carrier_write'], Response::HTTP_OK);
+        $this->assertEquals(array_merge($carrier, ['deliveryType' => 'pickup_point']), $updatedCarrier);
+        $this->assertEquals($updatedCarrier, $this->getItem('/carriers/' . $carrierId, ['carrier_read']));
+
+        // The next tests expect the carrier as testPartialUpdateCarrier left it
+        $this->createItem('/carriers/' . $carrierId, ['deliveryType' => 'store_pickup'], ['carrier_write'], Response::HTTP_OK);
+    }
+
+    /**
+     * An older core has no delivery type: a valid value is dropped, it does not fail the request.
+     *
+     * @depends testPartialUpdateCarrier
+     */
+    public function testDeliveryTypeIsIgnoredBeforeNinePointThree(int $carrierId): void
+    {
+        if (!self::isVersionUnder('9.3.0')) {
+            $this->markTestSkipped('The delivery type is handled since PrestaShop 9.3.0');
+        }
+
+        $createdCarrier = $this->createItem(
+            '/carriers',
+            array_merge($this->getCreatePayload(), ['deliveryType' => 'pickup_point']),
+            ['carrier_write']
+        );
+        $this->assertArrayNotHasKey('deliveryType', $createdCarrier);
+
+        $carrier = $this->getItem('/carriers/' . $carrierId, ['carrier_read']);
+        $updatedCarrier = $this->createItem('/carriers/' . $carrierId, [
+            'deliveryType' => 'pickup_point',
+        ], ['carrier_write'], Response::HTTP_OK);
+        $this->assertEquals($carrier, $updatedCarrier);
     }
 
     /**
@@ -329,7 +382,7 @@ class CarrierEndpointTest extends ApiTestCase
                 'taxRuleGroupId' => 0,
                 'position' => $createdCarrier['position'],
                 'ordersCount' => 0,
-            ],
+            ] + $this->getDeliveryTypePayload('unspecified'),
             $createdCarrier
         );
         // The logo is not part of the carrier payload, it is stored as the image of the carrier
@@ -444,7 +497,7 @@ class CarrierEndpointTest extends ApiTestCase
                 // The declared default is a context path, resolved here to the single shop of the installation
                 // since these tests run without multistore
                 'associatedShopIds' => [1],
-            ] + $expectedDefaultValues,
+            ] + $expectedDefaultValues + $this->getDeliveryTypePayload('unspecified'),
             $carrier
         );
     }
@@ -525,6 +578,36 @@ class CarrierEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'shippingMethod', 'message' => 'The value you selected is not a valid choice.'],
         ], $validationErrorsResponse);
+    }
+
+    /**
+     * The value is checked by the API resource itself, so an unknown one is rejected on every version of the core.
+     *
+     * @depends testPartialUpdateCarrier
+     */
+    public function testInvalidDeliveryTypeIsRejected(int $carrierId): void
+    {
+        $expectedErrors = [
+            ['propertyPath' => 'deliveryType', 'message' => 'The value you selected is not a valid choice.'],
+        ];
+
+        $creationErrors = $this->createItem(
+            '/carriers',
+            array_merge($this->getCreatePayload(), ['deliveryType' => 'drone']),
+            ['carrier_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+        $this->assertIsArray($creationErrors);
+        $this->assertValidationErrors($expectedErrors, $creationErrors);
+
+        $updateErrors = $this->createItem(
+            '/carriers/' . $carrierId,
+            ['deliveryType' => 'drone'],
+            ['carrier_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+        $this->assertIsArray($updateErrors);
+        $this->assertValidationErrors($expectedErrors, $updateErrors);
     }
 
     /**
