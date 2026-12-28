@@ -51,7 +51,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Delete several employees.',
                 description: 'Deletes the listed employees in order. The first employee that cannot be deleted (unknown: 404; '
                     . 'the only SuperAdmin of the shop: 422) stops the request: the employees listed '
-                    . 'before it are deleted, the ones after it are kept. ' . Employee::CONTEXT_EMPLOYEE_NOTE,
+                    . 'before it are deleted, the ones after it are kept. ' . Employee::SUPER_ADMIN_NOTE . ' ' . Employee::CONTEXT_EMPLOYEE_NOTE,
             ),
         ),
         new CQRSPartialUpdate(
@@ -67,7 +67,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Enable or disable several employees.',
                 description: 'Sets the status of the listed employees in order. The first employee that cannot be changed '
                     . '(unknown: 404; the only SuperAdmin of the shop: 422) stops the request: the employees listed before '
-                    . 'it are changed, the ones after it are not. ' . Employee::CONTEXT_EMPLOYEE_NOTE,
+                    . 'it are changed, the ones after it are not. ' . Employee::SUPER_ADMIN_NOTE . ' '
+                    . Employee::CONTEXT_EMPLOYEE_NOTE,
             ),
         ),
     ],

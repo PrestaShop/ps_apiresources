@@ -109,10 +109,10 @@ class EmployeeEndpointTest extends ApiTestCase
      * @todo Create the fixtures through POST /employees once the core builds the Password value object
      *       from the password policy it injects, and the resource declares the create operation.
      */
-    private function createEmployee(string $email): int
+    private function createEmployee(string $email, ?int $profileId = null): int
     {
         $employee = new \Employee();
-        $employee->id_profile = self::$profileId;
+        $employee->id_profile = $profileId ?? self::$profileId;
         $employee->id_lang = self::$langId;
         $employee->firstname = 'John';
         $employee->lastname = 'Doe';
@@ -643,6 +643,74 @@ class EmployeeEndpointTest extends ApiTestCase
             'defaultPageId' => self::accessibleTabId(),
         ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertEquals($superAdmin, $this->getItem('/employees/1', ['employee_read']));
+    }
+
+    /**
+     * PrestaShop/PrestaShop#43450 (9.2.3): only a super admin changes a super admin, and an API client has no
+     * employee, so it cannot change any of them, even when the shop has another one
+     */
+    public function testSuperAdminCannotBeChangedByAnApiClient(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.3');
+
+        $superAdminId = $this->createEmployee('other.superadmin@example.com', 1);
+        $superAdmin = $this->getItem('/employees/' . $superAdminId, ['employee_read']);
+
+        $this->partialUpdateItem('/employees/' . $superAdminId, ['lastName' => 'Durand'], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->updateItem('/employees/' . $superAdminId . '/toggle-status', null, ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->deleteItem('/employees/' . $superAdminId, ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->partialUpdateItem('/employees/bulk-update-status', [
+            'employeeIds' => [$superAdminId],
+            'enabled' => false,
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->bulkDeleteItems('/employees/bulk-delete', [
+            'employeeIds' => [$superAdminId],
+        ], ['employee_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->assertEquals($superAdmin, $this->getItem('/employees/' . $superAdminId, ['employee_read']));
+    }
+
+    /**
+     * PrestaShop/PrestaShop#43450 (9.2.3): the profile, language, shops and default page sent must exist
+     */
+    public function testUnknownReferencesAreRefused(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.3');
+
+        $employeeId = $this->createEmployee('unknown.references@example.com');
+        $employee = $this->getItem('/employees/' . $employeeId, ['employee_read']);
+
+        foreach ([
+            'profileId' => 999999,
+            'languageId' => 999999,
+            'shopIds' => [999999],
+            'defaultPageId' => 999999,
+        ] as $field => $value) {
+            $this->partialUpdateItem('/employees/' . $employeeId, [
+                $field => $value,
+            ], ['employee_write'], Response::HTTP_NOT_FOUND);
+        }
+
+        $this->assertEquals($employee, $this->getItem('/employees/' . $employeeId, ['employee_read']));
+    }
+
+    /**
+     * PrestaShop/PrestaShop#43450 (9.2.3): a sort field the resource does not expose, such as the password
+     * hash, is ignored and the default order applies
+     */
+    public function testSortByUnexposedFieldIsIgnored(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.3');
+
+        // The sort order still applies, to the default field
+        $defaultOrder = $this->listItems('/employees?sortOrder=desc', ['employee_read']);
+        $employees = $this->listItems('/employees?orderBy=passwd&sortOrder=desc', ['employee_read']);
+
+        $this->assertEquals($defaultOrder['orderBy'], $employees['orderBy']);
+        $this->assertSame(
+            array_column($defaultOrder['items'], 'employeeId'),
+            array_column($employees['items'], 'employeeId')
+        );
     }
 
     public function testBulkDeleteStopsAtTheFirstUnknownId(): void
