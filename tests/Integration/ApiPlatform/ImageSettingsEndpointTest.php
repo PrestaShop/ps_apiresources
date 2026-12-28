@@ -28,7 +28,8 @@ use Tests\Resources\DatabaseDump;
 class ImageSettingsEndpointTest extends ApiTestCase
 {
     // Install defaults (install-dev/data/xml/configuration.xml), with PS_IMAGE_QUALITY set to png by the theme
-    // (config/theme.yml); PS_IMAGE_GENERATION_METHOD is not set, so it reads as 0
+    // (config/theme.yml); PS_IMAGE_GENERATION_METHOD is not set, so it reads as 0.
+    // PS_AVIF_QUALITY default was lowered from 90 to 65 in PrestaShop 9.3.0 (PrestaShop/PrestaShop#44122).
     private const DEFAULT_SETTINGS = [
         'formats' => ['jpg'],
         'baseFormat' => 'png',
@@ -77,7 +78,7 @@ class ImageSettingsEndpointTest extends ApiTestCase
 
     public function testGetImageSettings(): void
     {
-        $this->assertEquals(self::DEFAULT_SETTINGS, $this->getItem('/image-settings', ['image_settings_read']));
+        $this->assertEquals(self::getExpectedDefaultSettings(), $this->getItem('/image-settings', ['image_settings_read']));
     }
 
     /**
@@ -85,9 +86,10 @@ class ImageSettingsEndpointTest extends ApiTestCase
      */
     public function testUpdateImageSettings(): void
     {
+        $defaultSettings = self::getExpectedDefaultSettings();
         // Every field differs from its default, so a field the update drops cannot go unnoticed
         foreach (self::UPDATED_SETTINGS as $field => $value) {
-            $this->assertNotEquals(self::DEFAULT_SETTINGS[$field], $value, $field);
+            $this->assertNotEquals($defaultSettings[$field], $value, $field);
         }
 
         // The update returns the updated settings, built by replaying the GET query
@@ -163,5 +165,12 @@ class ImageSettingsEndpointTest extends ApiTestCase
 
         // Nothing was persisted by the rejected calls
         $this->assertEquals(self::UPDATED_SETTINGS, $this->getItem('/image-settings', ['image_settings_read']));
+    }
+
+    private static function getExpectedDefaultSettings(): array
+    {
+        return array_merge(self::DEFAULT_SETTINGS, [
+            'avifQuality' => self::isVersionAtLeast('9.3.0') ? 65 : 90,
+        ]);
     }
 }
