@@ -29,6 +29,15 @@ use Tests\Resources\Resetter\ProductResetter;
 
 class CombinationFeatureValueListEndpointTest extends ApiTestCase
 {
+    /**
+     * Each value: its feature, then its text, different in each language
+     */
+    private const FIXTURE_VALUES = [
+        'wood' => ['material', ['en-US' => 'Wood', 'fr-FR' => 'Bois']],
+        'steel' => ['material', ['en-US' => 'Steel', 'fr-FR' => 'Acier']],
+        'matte' => ['finish', ['en-US' => 'Matte', 'fr-FR' => 'Mat']],
+    ];
+
     public static function setUpBeforeClass(): void
     {
         if (self::isVersionUnder('9.3.0')) {
@@ -37,23 +46,23 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
             return;
         }
 
-        // The fixture features: a feature deleted by an earlier test class takes its values with it. Restored before
-        // the parent installs fr-FR, which copies the values in it
-        self::resetTables();
         parent::setUpBeforeClass();
         ProductResetter::resetProducts();
-        self::createApiClient(['attribute_group_write', 'attribute_write', 'product_read', 'product_write']);
+        self::createApiClient([
+            'attribute_group_write',
+            'attribute_write',
+            'feature_value_read',
+            'feature_value_write',
+            'feature_write',
+            'product_read',
+            'product_write',
+        ]);
     }
 
     public static function tearDownAfterClass(): void
     {
         parent::tearDownAfterClass();
         ProductResetter::resetProducts();
-        self::resetTables();
-    }
-
-    protected static function resetTables(): void
-    {
         DatabaseDump::restoreTables([
             'attribute',
             'attribute_group',
@@ -78,10 +87,27 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
     }
 
     /**
-     * @return array{productId: int, combinationId: int}
+     * @return array<string, int>
      */
     public function testListFeatureValuesOfNewCombination(): array
     {
+        $ids = [
+            'material' => $this->createItem('/features', [
+                'names' => ['en-US' => 'Material', 'fr-FR' => 'Matiere'],
+                'shopIds' => [1],
+            ], ['feature_write'])['featureId'],
+            'finish' => $this->createItem('/features', [
+                'names' => ['en-US' => 'Finish', 'fr-FR' => 'Finition'],
+                'shopIds' => [1],
+            ], ['feature_write'])['featureId'],
+        ];
+        foreach (self::FIXTURE_VALUES as $key => [$feature, $values]) {
+            $ids[$key] = $this->createItem('/features/values', [
+                'featureId' => $ids[$feature],
+                'values' => $values,
+            ], ['feature_value_write'])['featureValueId'];
+        }
+
         $attributeGroup = $this->createItem('/attributes/groups', [
             'names' => ['en-US' => 'Flavor', 'fr-FR' => 'Parfum'],
             'publicNames' => ['en-US' => 'Flavor', 'fr-FR' => 'Parfum'],
@@ -106,44 +132,45 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
                 ],
             ],
         ], ['product_write']);
-        $combinationId = $generatedCombinations['newCombinationIds'][0];
+        $ids['productId'] = $product['productId'];
+        $ids['combinationId'] = $generatedCombinations['newCombinationIds'][0];
 
-        $this->assertSame([], $this->getItem(sprintf('/products/combinations/%d/feature-values', $combinationId), ['product_read']));
+        $this->assertSame([], $this->getItem(sprintf('/products/combinations/%d/feature-values', $ids['combinationId']), ['product_read']));
 
         // The query doesn't check the combination
         $this->assertSame([], $this->getItem('/products/combinations/999999/feature-values', ['product_read']));
         $this->getItem('/products/combinations/0/feature-values', ['product_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        return ['productId' => $product['productId'], 'combinationId' => $combinationId];
+        return $ids;
     }
 
     /**
      * @depends testListFeatureValuesOfNewCombination
      *
-     * @param array{productId: int, combinationId: int} $ids
+     * @param array<string, int> $ids
      *
-     * @return array{productId: int, combinationId: int}
+     * @return array<string, int>
      */
     public function testSetFeatureValues(array $ids): array
     {
         // The product has its own feature values, which the combination ones don't change
         $productFeatureValues = $this->updateItem(sprintf('/products/%d/feature-values', $ids['productId']), [
             'featureValues' => [
-                ['featureId' => 1, 'featureValueId' => 4],
+                ['featureId' => $ids['material'], 'featureValueId' => $ids['steel']],
             ],
         ], ['product_write']);
 
         $url = sprintf('/products/combinations/%d/feature-values', $ids['combinationId']);
         $featureValues = $this->updateItem($url, [
             'featureValues' => [
-                ['featureId' => 1, 'featureValueId' => 3],
-                ['featureId' => 2, 'featureValueId' => 8],
+                ['featureId' => $ids['material'], 'featureValueId' => $ids['wood']],
+                ['featureId' => $ids['finish'], 'featureValueId' => $ids['matte']],
             ],
         ], ['product_write']);
         // The locales of a value come in no guaranteed order
         $expected = [
-            $this->expectedFeatureValue($ids['combinationId'], 1, 3, 'Ceramic'),
-            $this->expectedFeatureValue($ids['combinationId'], 2, 8, 'Short sleeves'),
+            $this->expectedFeatureValue($ids, 'wood'),
+            $this->expectedFeatureValue($ids, 'matte'),
         ];
         $this->assertEquals($expected, $featureValues);
         $this->assertEquals($expected, $this->getItem($url, ['product_read']));
@@ -151,11 +178,11 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
         // Every value left out is removed
         $featureValues = $this->updateItem($url, [
             'featureValues' => [
-                ['featureId' => 2, 'featureValueId' => 8],
+                ['featureId' => $ids['finish'], 'featureValueId' => $ids['matte']],
             ],
         ], ['product_write']);
         $expected = [
-            $this->expectedFeatureValue($ids['combinationId'], 2, 8, 'Short sleeves'),
+            $this->expectedFeatureValue($ids, 'matte'),
         ];
         $this->assertEquals($expected, $featureValues);
         $this->assertEquals($expected, $this->getItem($url, ['product_read']));
@@ -168,7 +195,7 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
     /**
      * @depends testSetFeatureValues
      *
-     * @param array{productId: int, combinationId: int} $ids
+     * @param array<string, int> $ids
      */
     public function testSetInvalidFeatureValues(array $ids): void
     {
@@ -176,13 +203,13 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
         $expected = $this->getItem($url, ['product_read']);
 
         // An unknown id of the body answers 404
-        $this->updateItem($url, ['featureValues' => [['featureId' => 1, 'featureValueId' => 99999]]], ['product_write'], Response::HTTP_NOT_FOUND);
-        $this->updateItem($url, ['featureValues' => [['featureId' => 99999, 'featureValueId' => 3]]], ['product_write'], Response::HTTP_NOT_FOUND);
+        $this->updateItem($url, ['featureValues' => [['featureId' => $ids['material'], 'featureValueId' => 99999]]], ['product_write'], Response::HTTP_NOT_FOUND);
+        $this->updateItem($url, ['featureValues' => [['featureId' => 99999, 'featureValueId' => $ids['wood']]]], ['product_write'], Response::HTTP_NOT_FOUND);
         // A value of another feature, or the same value twice, answers 422
-        $this->updateItem($url, ['featureValues' => [['featureId' => 2, 'featureValueId' => 3]]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->updateItem($url, ['featureValues' => [['featureId' => $ids['finish'], 'featureValueId' => $ids['wood']]]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->updateItem($url, ['featureValues' => [
-            ['featureId' => 1, 'featureValueId' => 3],
-            ['featureId' => 1, 'featureValueId' => 3],
+            ['featureId' => $ids['material'], 'featureValueId' => $ids['wood']],
+            ['featureId' => $ids['material'], 'featureValueId' => $ids['wood']],
         ]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
 
         // The list and its items are validated before the command is built
@@ -190,7 +217,7 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
         $this->assertValidationErrors([
             ['propertyPath' => 'featureValues', 'message' => 'This value should not be blank.'],
         ], $response);
-        $response = $this->updateItem($url, ['featureValues' => [['featureId' => 0], ['featureId' => 1, 'featureValueId' => -3]]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $response = $this->updateItem($url, ['featureValues' => [['featureId' => 0], ['featureId' => $ids['material'], 'featureValueId' => -3]]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertValidationErrors([
             ['propertyPath' => 'featureValues[0].featureId', 'message' => 'This value should be positive.'],
             ['propertyPath' => 'featureValues[0].featureValueId', 'message' => 'This value should not be null.'],
@@ -204,7 +231,17 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
             ], $response);
         }
         // A wrong type is refused by the serializer
-        $this->updateItem($url, ['featureValues' => [['featureId' => 'abc', 'featureValueId' => 3]]], ['product_write'], Response::HTTP_BAD_REQUEST);
+        $this->updateItem($url, ['featureValues' => [['featureId' => 'abc', 'featureValueId' => $ids['wood']]]], ['product_write'], Response::HTTP_BAD_REQUEST);
+
+        // The command would write custom values into the shared text of the value
+        $woodValue = $this->getItem(sprintf('/features/values/%d', $ids['wood']), ['feature_value_read']);
+        $response = $this->updateItem($url, ['featureValues' => [
+            ['featureId' => $ids['material'], 'featureValueId' => $ids['wood'], 'custom_values' => [1 => 'Overwritten']],
+        ]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'featureValues[0].custom_values', 'message' => 'This value should be null.'],
+        ], $response);
+        $this->assertEquals($woodValue, $this->getItem(sprintf('/features/values/%d', $ids['wood']), ['feature_value_read']));
 
         // Nothing changed
         $this->assertEquals($expected, $this->getItem($url, ['product_read']));
@@ -213,7 +250,7 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
     /**
      * @depends testSetFeatureValues
      *
-     * @param array{productId: int, combinationId: int} $ids
+     * @param array<string, int> $ids
      */
     public function testRemoveAllFeatureValues(array $ids): void
     {
@@ -227,23 +264,34 @@ class CombinationFeatureValueListEndpointTest extends ApiTestCase
         $this->assertEquals($productFeatureValues, $this->getItem(sprintf('/products/%d/feature-values', $ids['productId']), ['product_read']));
     }
 
-    public function testWriteFeatureValuesOfUnknownCombination(): void
+    /**
+     * @depends testListFeatureValuesOfNewCombination
+     *
+     * @param array<string, int> $ids
+     */
+    public function testWriteFeatureValuesOfUnknownCombination(array $ids): void
     {
-        $this->updateItem('/products/combinations/0/feature-values', ['featureValues' => [['featureId' => 1, 'featureValueId' => 3]]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $body = ['featureValues' => [['featureId' => $ids['material'], 'featureValueId' => $ids['wood']]]];
+        $this->updateItem('/products/combinations/0/feature-values', $body, ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->deleteItem('/products/combinations/0/feature-values', ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         // Unlike the GET, the commands check the combination
-        $this->updateItem('/products/combinations/999999/feature-values', ['featureValues' => [['featureId' => 1, 'featureValueId' => 3]]], ['product_write'], Response::HTTP_NOT_FOUND);
+        $this->updateItem('/products/combinations/999999/feature-values', $body, ['product_write'], Response::HTTP_NOT_FOUND);
         $this->deleteItem('/products/combinations/999999/feature-values', ['product_write'], Response::HTTP_NOT_FOUND);
     }
 
-    private function expectedFeatureValue(int $combinationId, int $featureId, int $featureValueId, string $value): array
+    /**
+     * @param array<string, int> $ids
+     */
+    private function expectedFeatureValue(array $ids, string $valueKey): array
     {
+        [$feature, $values] = self::FIXTURE_VALUES[$valueKey];
+
         return [
-            'combinationId' => $combinationId,
-            'featureId' => $featureId,
-            'featureValueId' => $featureValueId,
+            'combinationId' => $ids['combinationId'],
+            'featureId' => $ids[$feature],
+            'featureValueId' => $ids[$valueKey],
             'custom' => false,
-            'values' => ['en-US' => $value, 'fr-FR' => $value],
+            'values' => $values,
         ];
     }
 }

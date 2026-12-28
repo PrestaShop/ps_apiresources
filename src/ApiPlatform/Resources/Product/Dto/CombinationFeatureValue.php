@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Product\Dto;
 
+use ApiPlatform\Metadata\ApiProperty;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -36,4 +37,10 @@ class CombinationFeatureValue
     #[Assert\NotNull]
     #[Assert\Positive]
     public int $featureValueId;
+
+    // The command is built from the raw body, where this key would rewrite the text of an existing value, shared by
+    // every product and combination using it: declared only to be refused with a 422
+    #[ApiProperty(readable: false)]
+    #[Assert\IsNull]
+    public ?array $custom_values = null;
 }
