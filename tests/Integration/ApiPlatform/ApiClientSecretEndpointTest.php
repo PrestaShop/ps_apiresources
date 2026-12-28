@@ -80,8 +80,9 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         );
 
         $this->assertNull($response);
-        // The new secret is the one the API client authenticates with
+        // The new secret is the one the API client authenticates with, the previous one no longer works
         $this->assertSecretGrantsAccessToken(self::FORCED_SECRET);
+        $this->assertSecretIsRejected($apiClient['secret']);
 
         return $apiClient;
     }
@@ -161,6 +162,16 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         );
     }
 
+    public function testForceSecretOfZeroApiClientId(): void
+    {
+        $this->partialUpdateItem(
+            '/api-clients/0/secrets',
+            ['secret' => self::FORCED_SECRET],
+            ['api_client_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+    }
+
     /**
      * Requires PrestaShop/PrestaShop#41964: GenerateApiClientSecretCommand returns the secret
      * as a scalar, which the core CommandProcessor cannot forward to the API resource without
@@ -194,8 +205,9 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         $this->assertNotEquals($apiClient['secret'], $response['secret']);
         $this->assertGreaterThanOrEqual(ApiClientSecret::MIN_SIZE, strlen($response['secret']));
         $this->assertLessThanOrEqual(ApiClientSecret::MAX_SIZE, strlen($response['secret']));
-        // The generated secret is saved: the API client authenticates with it
+        // The generated secret is saved: the API client authenticates with it, no longer with the forced one
         $this->assertSecretGrantsAccessToken($response['secret']);
+        $this->assertSecretIsRejected(self::FORCED_SECRET);
     }
 
     public function testGenerateSecretOfUnknownApiClient(): void
@@ -210,9 +222,37 @@ class ApiClientSecretEndpointTest extends ApiTestCase
         );
     }
 
+    public function testGenerateSecretOfZeroApiClientId(): void
+    {
+        $this->markTestSkippedByMinVersion('9.2.2');
+
+        $this->createItem(
+            '/api-clients/0/secrets',
+            [],
+            ['api_client_write'],
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
+    }
+
     private function assertSecretGrantsAccessToken(string $secret): void
     {
-        $response = $this->requestApi('POST', '/access_token', null, [], Response::HTTP_OK, [
+        $response = $this->requestAccessToken($secret, Response::HTTP_OK);
+
+        $this->assertIsArray($response);
+        $this->assertNotEmpty($response['access_token'] ?? null);
+    }
+
+    private function assertSecretIsRejected(string $secret): void
+    {
+        $response = $this->requestAccessToken($secret, Response::HTTP_UNAUTHORIZED);
+
+        $this->assertIsArray($response);
+        $this->assertEquals('invalid_client', $response['error'] ?? null);
+    }
+
+    private function requestAccessToken(string $secret, int $expectedStatus): array|string|null
+    {
+        return $this->requestApi('POST', '/access_token', null, [], $expectedStatus, [
             'extra' => ['parameters' => [
                 'client_id' => 'client_id_secret_test',
                 'client_secret' => $secret,
@@ -221,8 +261,5 @@ class ApiClientSecretEndpointTest extends ApiTestCase
             ]],
             'headers' => ['content-type' => 'application/x-www-form-urlencoded'],
         ]);
-
-        $this->assertIsArray($response);
-        $this->assertNotEmpty($response['access_token'] ?? null);
     }
 }

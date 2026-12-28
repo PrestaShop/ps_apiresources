@@ -24,6 +24,7 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\ApiClient;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Domain\ApiClient\Command\ForceApiClientSecretCommand;
 use PrestaShop\PrestaShop\Core\Domain\ApiClient\Command\GenerateApiClientSecretCommand;
 use PrestaShop\PrestaShop\Core\Domain\ApiClient\Exception\ApiClientConstraintException;
@@ -51,6 +52,13 @@ use Symfony\Component\Validator\Constraints as Assert;
             CQRSCommand: GenerateApiClientSecretCommand::class,
             scopes: ['api_client_write'],
             ApiResourceMapping: self::RESOURCE_MAPPING,
+            openapi: new OpenApiOperation(
+                summary: 'Generate a new secret for an API client.',
+                description: 'Generates a new random secret for the API client and returns it with a 201. The request body is '
+                    . 'empty. The secret is stored hashed, so this response is the only time it can be read: store it right '
+                    . 'away. The new secret replaces the previous one, which can no longer be used to request an access '
+                    . 'token; access tokens already issued stay valid until they expire. Available from PrestaShop 9.2.2.',
+            ),
             extraProperties: [
                 // The generated secret is the scalar result of the command, returned by the core from PrestaShop
                 // 9.2.2 (PrestaShop/PrestaShop#41964)
@@ -65,6 +73,13 @@ use Symfony\Component\Validator\Constraints as Assert;
             output: false,
             CQRSCommand: ForceApiClientSecretCommand::class,
             scopes: ['api_client_write'],
+            openapi: new OpenApiOperation(
+                summary: 'Set the secret of an API client.',
+                description: 'Sets the secret of the API client to the value sent, between 32 and 72 bytes, and answers an '
+                    . 'empty 204. The secret is stored hashed and can never be read back. The new secret replaces the '
+                    . 'previous one, which can no longer be used to request an access token; access tokens already issued '
+                    . 'stay valid until they expire.',
+            ),
         ),
     ],
     exceptionToStatus: [
