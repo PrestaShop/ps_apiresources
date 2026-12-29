@@ -78,8 +78,8 @@ class CarrierList
     #[ApiProperty(openapiContext: [
         'description' => 'Type of delivery the carrier performs, unspecified when the carrier does not say. Null before '
             . 'PrestaShop 9.3.0.',
-        'example' => 'home_delivery',
-        'enum' => ['unspecified', 'home_delivery', 'store_pickup', 'pickup_point'],
+        'example' => 'address_delivery',
+        'enum' => ['unspecified', 'address_delivery', 'store_pickup', 'pickup_point'],
     ])]
     public ?string $deliveryType = null;
 

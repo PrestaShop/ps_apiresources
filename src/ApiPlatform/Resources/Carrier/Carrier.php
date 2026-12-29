@@ -206,13 +206,13 @@ class Carrier
      * omit it on read.
      */
     #[ApiProperty(openapiContext: [
-        'description' => 'Type of delivery the carrier performs: home_delivery, store_pickup, pickup_point, or unspecified '
+        'description' => 'Type of delivery the carrier performs: address_delivery, store_pickup, pickup_point, or unspecified '
             . 'when the carrier does not say. Defaults to unspecified on creation. Available from PrestaShop 9.3.0. Older '
             . 'versions ignore the field on write and omit it on read. Every version answers 422 for a value outside the four.',
-        'example' => 'home_delivery',
-        'enum' => ['unspecified', 'home_delivery', 'store_pickup', 'pickup_point'],
+        'example' => 'address_delivery',
+        'enum' => ['unspecified', 'address_delivery', 'store_pickup', 'pickup_point'],
     ])]
-    #[Assert\Choice(choices: ['unspecified', 'home_delivery', 'store_pickup', 'pickup_point'])]
+    #[Assert\Choice(choices: ['unspecified', 'address_delivery', 'store_pickup', 'pickup_point'])]
     public string $deliveryType;
 
     /**

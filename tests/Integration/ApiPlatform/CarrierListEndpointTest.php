@@ -122,7 +122,7 @@ class CarrierListEndpointTest extends ApiTestCase
         $this->markTestSkippedByMinVersion('9.3.0');
 
         $pickupPointCarrierId = $this->createCarrier('Typed carrier 1', ['deliveryType' => 'pickup_point']);
-        $homeDeliveryCarrierId = $this->createCarrier('Typed carrier 2', ['deliveryType' => 'home_delivery']);
+        $addressDeliveryCarrierId = $this->createCarrier('Typed carrier 2', ['deliveryType' => 'address_delivery']);
 
         $filtered = $this->listItems('/carriers', ['carrier_read'], ['deliveryType' => 'pickup_point']);
         $this->assertSame([$pickupPointCarrierId], array_column($filtered['items'], 'carrierId'));
@@ -130,9 +130,9 @@ class CarrierListEndpointTest extends ApiTestCase
 
         // The order is the one of the values in the database column, not the alphabetical one
         $sorted = $this->listItems('/carriers?orderBy=deliveryType&sortOrder=desc', ['carrier_read'], ['name' => 'Typed carrier']);
-        $this->assertSame([$pickupPointCarrierId, $homeDeliveryCarrierId], array_column($sorted['items'], 'carrierId'));
+        $this->assertSame([$pickupPointCarrierId, $addressDeliveryCarrierId], array_column($sorted['items'], 'carrierId'));
         $sorted = $this->listItems('/carriers?orderBy=deliveryType&sortOrder=asc', ['carrier_read'], ['name' => 'Typed carrier']);
-        $this->assertSame([$homeDeliveryCarrierId, $pickupPointCarrierId], array_column($sorted['items'], 'carrierId'));
+        $this->assertSame([$addressDeliveryCarrierId, $pickupPointCarrierId], array_column($sorted['items'], 'carrierId'));
     }
 
     public function testDeliveryTypeFilterIsIgnoredBeforeNinePointThree(): void
