@@ -303,8 +303,14 @@ class CountryEndpointTest extends ApiTestCase
             ['propertyPath' => 'zoneId', 'message' => 'This value should be positive.'],
         ], $response);
 
-        // A localized field patched without its default language
-        $this->partialUpdateItem('/countries/' . $countryId, ['names' => ['fr-FR' => 'Only FR']], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        if (self::isVersionUnder('9.2.3')) {
+            // Older cores replace every language, so a name sent without the default language is refused
+            $this->partialUpdateItem('/countries/' . $countryId, ['names' => ['fr-FR' => 'Only FR']], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } else {
+            // The default language keeps its name
+            $country = $this->partialUpdateItem('/countries/' . $countryId, ['names' => ['fr-FR' => 'Only FR']], ['country_write']);
+            $this->assertEquals(['en-US' => 'My Country EN', 'fr-FR' => 'Only FR'], $country['names']);
+        }
         // An empty ISO code is refused by the module constraint on every core
         $response = $this->partialUpdateItem('/countries/' . $countryId, ['isoCode' => ''], ['country_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertValidationErrors([
