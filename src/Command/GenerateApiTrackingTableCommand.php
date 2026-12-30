@@ -40,6 +40,7 @@ class GenerateApiTrackingTableCommand extends Command
     private const REASON_BACK_OFFICE_UI = 'Back office UI feature, out of API scope';
     private const USELESS_DUPLICATE = 'Duplicate of another endpoint, not relevant for the Admin API';
     private const REASON_REPLACED_BY_ADMIN_API = 'Legacy webservice feature, replaced by the Admin API';
+    private const REASON_RAW_DATABASE_ACCESS = 'Raw access to the database, a security risk once opened through an API';
 
     /**
      * CQRS commands and queries that are intentionally NOT meant to be exposed as Admin API
@@ -89,6 +90,15 @@ class GenerateApiTrackingTableCommand extends Command
         // The category of a page is already served by GET /cms-pages/{id}, which returns cmsPageCategoryId.
         // The handler also answers the root category for an unknown page where the API answers 404.
         'GetCmsCategoryIdForRedirection' => self::USELESS_DUPLICATE,
+        // The SQL manager saves and runs free SELECT queries, and describes the tables of the shop
+        'AddSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'EditSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'DeleteSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'BulkDeleteSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetSqlRequestForEditing' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetSqlRequestExecutionResult' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetDatabaseTablesList' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetDatabaseTableFieldsList' => self::REASON_RAW_DATABASE_ACCESS,
     ];
 
     private const GRID_DEFINITION_NAMESPACE = 'PrestaShop\\PrestaShop\\Core\\Grid\\Definition\\Factory\\';
@@ -108,7 +118,7 @@ class GenerateApiTrackingTableCommand extends Command
         'ProductLightGridDefinitionFactory' => self::USELESS_DUPLICATE,
         'ProductShopsGridDefinitionFactory' => self::USELESS_DUPLICATE,
         'QuickAccessGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
-        'RequestSqlGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
+        'RequestSqlGridDefinitionFactory' => self::REASON_RAW_DATABASE_ACCESS,
         'Security\\Session\\CustomerGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
         'Security\\Session\\EmployeeGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
         'Monitoring\\DisabledProductGridDefinitionFactory' => self::REASON_STOCK_MONITORING,
