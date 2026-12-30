@@ -87,6 +87,8 @@ class CarrierListEndpointTest extends ApiTestCase
                 'carrierId' => $carrierId,
                 'name' => 'Carrier for list',
                 'delay' => '3-5 days',
+                // Older cores have no delivery type, the null value is listed as such
+                'deliveryType' => self::isVersionAtLeast('9.3.0') ? 'unspecified' : null,
                 'enabled' => true,
                 'free' => false,
                 'position' => $listedCarrier['position'],
@@ -113,6 +115,42 @@ class CarrierListEndpointTest extends ApiTestCase
 
         $enabled = $this->listItems('/carriers', ['carrier_read'], ['name' => 'Carrier for list', 'enabled' => true]);
         $this->assertEquals(0, $enabled['totalItems']);
+    }
+
+    public function testFilterAndSortCarriersByDeliveryType(): void
+    {
+        $this->markTestSkippedByMinVersion('9.3.0');
+
+        $pickupPointCarrierId = $this->createCarrier('Typed carrier 1', ['deliveryType' => 'pickup_point']);
+        $addressDeliveryCarrierId = $this->createCarrier('Typed carrier 2', ['deliveryType' => 'address_delivery']);
+
+        $filtered = $this->listItems('/carriers', ['carrier_read'], ['deliveryType' => 'pickup_point']);
+        $this->assertSame([$pickupPointCarrierId], array_column($filtered['items'], 'carrierId'));
+        $this->assertSame('pickup_point', $filtered['items'][0]['deliveryType']);
+
+        // The order is the one of the values in the database column, not the alphabetical one
+        $sorted = $this->listItems('/carriers?orderBy=deliveryType&sortOrder=desc', ['carrier_read'], ['name' => 'Typed carrier']);
+        $this->assertSame([$pickupPointCarrierId, $addressDeliveryCarrierId], array_column($sorted['items'], 'carrierId'));
+        $sorted = $this->listItems('/carriers?orderBy=deliveryType&sortOrder=asc', ['carrier_read'], ['name' => 'Typed carrier']);
+        $this->assertSame([$addressDeliveryCarrierId, $pickupPointCarrierId], array_column($sorted['items'], 'carrierId'));
+    }
+
+    public function testDeliveryTypeFilterIsIgnoredBeforeNinePointThree(): void
+    {
+        if (!self::isVersionUnder('9.3.0')) {
+            $this->markTestSkipped('The delivery type is handled since PrestaShop 9.3.0');
+        }
+
+        $carriers = $this->listItems('/carriers', ['carrier_read']);
+        $filtered = $this->listItems('/carriers', ['carrier_read'], ['deliveryType' => 'pickup_point']);
+        $this->assertEquals($carriers['totalItems'], $filtered['totalItems']);
+
+        $this->requestApi('GET', '/carriers?orderBy=deliveryType', null, ['carrier_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testListCarriersWithAnInvalidOrderByIsRejected(): void
+    {
+        $this->requestApi('GET', '/carriers?orderBy=INVALID_FILTER&sortOrder=desc', null, ['carrier_read'], Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testPositionsAreSyncedWhenACarrierIsMoved(): void
@@ -149,9 +187,9 @@ class CarrierListEndpointTest extends ApiTestCase
         );
     }
 
-    private function createCarrier(string $name): int
+    private function createCarrier(string $name, array $properties = []): int
     {
-        $carrier = $this->createItem('/carriers', [
+        $carrier = $this->createItem('/carriers', $properties + [
             'name' => $name,
             'delays' => [
                 'en-US' => '3-5 days',

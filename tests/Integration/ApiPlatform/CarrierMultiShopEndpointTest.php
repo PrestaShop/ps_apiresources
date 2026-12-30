@@ -102,7 +102,15 @@ class CarrierMultiShopEndpointTest extends ApiTestCase
             'rangeBehavior' => OutOfRangeBehavior::USE_HIGHEST_RANGE,
             'zoneIds' => [1],
             'associatedShopIds' => [self::DEFAULT_SHOP_ID, self::$secondShopId],
-        ];
+        ] + $this->getDeliveryTypePayload('store_pickup');
+    }
+
+    /**
+     * The carriers have a delivery type since PrestaShop 9.3.0: older cores never return the field.
+     */
+    private function getDeliveryTypePayload(string $deliveryType): array
+    {
+        return self::isVersionAtLeast('9.3.0') ? ['deliveryType' => $deliveryType] : [];
     }
 
     public function testAddCarrierForFirstShop(): int

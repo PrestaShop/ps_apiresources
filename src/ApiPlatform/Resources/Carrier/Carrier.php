@@ -201,6 +201,21 @@ class Carrier
     public int $rangeBehavior;
 
     /**
+     * The accepted values are written as literals because the value object that holds them only exists since
+     * PrestaShop 9.3.0, and this class must still be parsed by the older versions. They drop the field on write and
+     * omit it on read.
+     */
+    #[ApiProperty(openapiContext: [
+        'description' => 'Type of delivery the carrier performs: address_delivery, store_pickup, pickup_point, or unspecified '
+            . 'when the carrier does not say. Defaults to unspecified on creation. Available from PrestaShop 9.3.0. Older '
+            . 'versions ignore the field on write and omit it on read. Every version answers 422 for a value outside the four.',
+        'example' => 'address_delivery',
+        'enum' => ['unspecified', 'address_delivery', 'store_pickup', 'pickup_point'],
+    ])]
+    #[Assert\Choice(choices: ['unspecified', 'address_delivery', 'store_pickup', 'pickup_point'])]
+    public string $deliveryType;
+
+    /**
      * Not writable by the create and update operations: it is set exclusively through
      * PATCH /carriers/{carrierId}/set-tax-rule-group, which returns the updated carrier.
      */
