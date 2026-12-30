@@ -22,6 +22,7 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\CustomerThread;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use PrestaShop\PrestaShop\Core\Domain\CustomerService\Command\ReplyToCustomerThreadCommand;
 use PrestaShop\PrestaShop\Core\Domain\CustomerService\Exception\CustomerServiceException;
 use PrestaShop\PrestaShop\Core\Domain\CustomerService\Exception\CustomerThreadNotFoundException;
@@ -41,6 +42,11 @@ use Symfony\Component\Validator\Constraints as Assert;
             scopes: [
                 'customer_service_write',
             ],
+            openapi: new OpenApiOperation(
+                summary: 'Reply to a customer thread.',
+                description: 'Before PrestaShop 9.2.2 the employee id is ignored: the reply is saved without an author, or '
+                    . 'answers 500 when the debug mode is enabled. An unknown customer thread answers 500 instead of 404.',
+            ),
         ),
     ],
     exceptionToStatus: [
@@ -61,8 +67,8 @@ class CustomerThreadReply
      * The employee the reply is attributed to: the Admin API has no logged-in employee.
      *
      * Passed to ReplyToCustomerThreadCommand by the cores that ship PrestaShop/PrestaShop#43302,
-     * which also refuse an unknown employee. Without it, the core attributes the reply to the
-     * context employee, which an API client does not have.
+     * which also refuse an unknown employee. Without it (before 9.2.2), the core reads the context
+     * employee, which an API client does not have: the reply is saved without an author.
      */
     #[Assert\NotNull(groups: ['Reply'])]
     #[Assert\Positive(groups: ['Reply'])]

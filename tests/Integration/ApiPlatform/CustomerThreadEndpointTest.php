@@ -166,19 +166,21 @@ class CustomerThreadEndpointTest extends ApiTestCase
         ];
 
         if (null !== $reply) {
+            // Before PrestaShop 9.2.2 the core ignores the employee id: the reply has no author and is read as a customer message
+            $hasEmployee = self::isVersionAtLeast('9.2.2');
             $details['messages'][] = [
-                'type' => 'employee',
+                'type' => $hasEmployee ? 'employee' : 'customer',
                 'message' => self::REPLY,
                 'date' => $reply['date'],
                 'employeeImage' => $reply['employeeImage'],
-                'employeeName' => 'Puffin Mummy',
+                'employeeName' => $hasEmployee ? 'Puffin Mummy' : null,
                 'customerName' => null,
                 'attachmentFile' => null,
                 'productId' => null,
                 'productName' => null,
             ];
             // The thread belongs to no customer: the recipient of the reply has no name
-            array_unshift($details['timeline']['timelineItems'], $timelineItem('', self::REPLY, $reply['date']));
+            array_unshift($details['timeline']['timelineItems'], $timelineItem($hasEmployee ? '' : 'Webmaster', self::REPLY, $reply['date']));
         }
 
         return $details;
@@ -268,7 +270,11 @@ class CustomerThreadEndpointTest extends ApiTestCase
         $details = $this->getDetails($customerThreadId);
         $reply = $details['messages'][1] ?? [];
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $reply['date'] ?? '');
-        $this->assertStringEndsWith('.jpg', $reply['employeeImage'] ?? '');
+        if (self::isVersionAtLeast('9.2.2')) {
+            $this->assertStringEndsWith('.jpg', $reply['employeeImage'] ?? '');
+        } else {
+            $this->assertNull($reply['employeeImage']);
+        }
         $this->assertEquals($this->expectedDetails($customerThreadId, 'closed', $reply), $details);
     }
 
@@ -298,13 +304,16 @@ class CustomerThreadEndpointTest extends ApiTestCase
         $this->assertEquals($this->expectedDetails($customerThreadId), $this->getDetails($customerThreadId));
     }
 
+    /**
+     * The core checks the thread from PrestaShop 9.2.2 (PrestaShop/PrestaShop#43302), the older ones fail on it.
+     */
     public function testReplyToNonExistentCustomerThread(): void
     {
         $this->createItem(
             '/customer-threads/999999/messages',
             ['replyMessage' => self::REPLY, 'employeeId' => 1],
             ['customer_service_write'],
-            Response::HTTP_NOT_FOUND
+            self::isVersionAtLeast('9.2.2') ? Response::HTTP_NOT_FOUND : Response::HTTP_INTERNAL_SERVER_ERROR
         );
     }
 
@@ -336,7 +345,7 @@ class CustomerThreadEndpointTest extends ApiTestCase
 
     /**
      * Requires PrestaShop/PrestaShop#43302 (9.2.2): the older cores ignore the employee id of the
-     * command and attribute the reply to the context employee.
+     * command and save the reply without an author.
      */
     public function testReplyWithUnknownEmployeeIsRejected(): void
     {
