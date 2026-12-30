@@ -33,7 +33,7 @@ class ProductFeatureValueListEndpointTest extends ApiTestCase
         // product associations with it. Restored before the parent installs fr-FR, which copies the values in it
         self::resetTables();
         parent::setUpBeforeClass();
-        self::createApiClient(['product_read', 'product_write']);
+        self::createApiClient(['feature_value_read', 'product_read', 'product_write']);
     }
 
     public static function tearDownAfterClass(): void
@@ -147,6 +147,16 @@ class ProductFeatureValueListEndpointTest extends ApiTestCase
         }
         // A wrong type is refused by the serializer
         $this->updateItem('/products/1/feature-values', ['featureValues' => [['featureId' => 'abc', 'featureValueId' => 3]]], ['product_write'], Response::HTTP_BAD_REQUEST);
+
+        // The command would write custom values into the shared text of the value
+        $featureValue = $this->getItem('/features/values/3', ['feature_value_read']);
+        $response = $this->updateItem('/products/1/feature-values', ['featureValues' => [
+            ['featureId' => 1, 'featureValueId' => 3, 'custom_values' => [1 => 'Overwritten']],
+        ]], ['product_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            ['propertyPath' => 'featureValues[0].custom_values', 'message' => 'This value should be null.'],
+        ], $response);
+        $this->assertEquals($featureValue, $this->getItem('/features/values/3', ['feature_value_read']));
 
         // Nothing changed
         $this->assertSame($expected, $this->getItem('/products/1/feature-values', ['product_read']));
