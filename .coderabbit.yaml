@@ -44,7 +44,6 @@ reviews:
   path_filters:
     - "!vendor/**"
     - "!**/*.lock"
-    - "!tests/Integration/clover.xml"
   path_instructions:
     - path: "src/ApiPlatform/Resources/**/*.php"
       instructions: |
