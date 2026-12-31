@@ -32,6 +32,10 @@ use PrestaShop\PrestaShop\Core\Domain\Employee\Command\ToggleEmployeeStatusComma
 use PrestaShop\PrestaShop\Core\Domain\Employee\Exception\EmployeeException;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Exception\EmployeeNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Employee\Query\GetEmployeeForEditing;
+use PrestaShop\PrestaShop\Core\Domain\Language\Exception\LanguageNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\Profile\Exception\ProfileNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\ShopNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\Tab\Exception\TabException;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSDelete;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGet;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSPartialUpdate;
@@ -83,7 +87,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             openapi: new OpenApiOperation(
                 summary: 'Update an employee.',
                 description: 'Updates the fields sent, keeps the other ones, and returns the updated employee. The '
-                    . 'only SuperAdmin of the shop cannot be disabled or given another profile (422).',
+                    . 'only SuperAdmin of the shop cannot be disabled or given another profile (422). From PrestaShop '
+                    . '9.2.3, an unknown profile, language, shop or default page answers 404. ' . self::SUPER_ADMIN_NOTE,
             ),
         ),
         new CQRSUpdate(
@@ -100,7 +105,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 summary: 'Toggle the status of an employee.',
                 description: 'Flips the enabled status without a body and returns the updated employee. To set a '
                     . 'given status, send enabled to PATCH /employees/{employeeId}. The only SuperAdmin of the shop '
-                    . 'cannot be disabled (422). ' . self::CONTEXT_EMPLOYEE_NOTE,
+                    . 'cannot be disabled (422). ' . self::SUPER_ADMIN_NOTE . ' ' . self::CONTEXT_EMPLOYEE_NOTE,
             ),
         ),
         new CQRSDelete(
@@ -113,7 +118,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             openapi: new OpenApiOperation(
                 summary: 'Delete an employee.',
                 description: 'Deletes the employee. The only SuperAdmin of the shop cannot be deleted (422). '
-                    . self::CONTEXT_EMPLOYEE_NOTE,
+                    . self::SUPER_ADMIN_NOTE . ' ' . self::CONTEXT_EMPLOYEE_NOTE,
             ),
         ),
     ],
@@ -122,6 +127,12 @@ use Symfony\Component\Validator\Constraints as Assert;
         // instance of, and EmployeeNotFoundException extends EmployeeException
         EmployeeNotFoundException::class => Response::HTTP_NOT_FOUND,
         EmployeeException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
+        // From 9.2.3 (PrestaShop/PrestaShop#43450) the referenced profile, language, shops and default page are
+        // checked. The default page throws TabNotFoundException, which older cores do not have: its parent is mapped
+        ProfileNotFoundException::class => Response::HTTP_NOT_FOUND,
+        LanguageNotFoundException::class => Response::HTTP_NOT_FOUND,
+        ShopNotFoundException::class => Response::HTTP_NOT_FOUND,
+        TabException::class => Response::HTTP_NOT_FOUND,
     ],
 )]
 class Employee
@@ -132,6 +143,9 @@ class Employee
     public const CONTEXT_EMPLOYEE_NOTE = 'Before PrestaShop 9.2.2 (PrestaShop/PrestaShop#43276), the core reads the '
         . 'employee of the back office context, which an API client does not have: the operation runs, but a shop '
         . 'in debug mode turns the resulting PHP warning into a 500.';
+
+    public const SUPER_ADMIN_NOTE = 'From PrestaShop 9.2.3 (PrestaShop/PrestaShop#43450), only a SuperAdmin can '
+        . 'change a SuperAdmin, and an API client is none: every SuperAdmin employee is refused (422).';
 
     public const COMMAND_MAPPING = [
         '[employee_id]' => '[employeeId]',
