@@ -66,6 +66,6 @@ class BulkOrderReturns
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank]
     // The command casts each id with (int): "3abc" would act on order return 3
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $orderReturnIds;
 }

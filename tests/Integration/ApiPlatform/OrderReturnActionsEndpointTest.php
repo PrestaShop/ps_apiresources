@@ -214,8 +214,21 @@ class OrderReturnActionsEndpointTest extends ApiTestCase
 
         // The single delete targets the plain line of an order detail: the order detail 2 of the second return only
         // has a customized line
-        $customizedOnlyLines = $this->listProducts($customizedOnlyReturnId);
-        $this->assertCount(2, $customizedOnlyLines);
+        $customizedOnlyLines = [
+            [
+                'orderDetailId' => 2,
+                'customizationId' => 9102,
+                'reference' => 'demo_3',
+                'productName' => 'Hummingbird printed sweater - Color : White, Size : S',
+                'quantity' => 1,
+                'customization' => true,
+                'customizationFields' => [
+                    ['type' => 1, 'value' => 'Text 9102'],
+                ],
+            ],
+            self::productLine(1),
+        ];
+        $this->assertSame($customizedOnlyLines, $this->listProducts($customizedOnlyReturnId));
         $this->deleteItem('/order-returns/' . $customizedOnlyReturnId . '/products/2', ['order_return_write'], Response::HTTP_NOT_FOUND);
         $this->assertSame($customizedOnlyLines, $this->listProducts($customizedOnlyReturnId));
 
@@ -396,14 +409,23 @@ class OrderReturnActionsEndpointTest extends ApiTestCase
 
     public function testBulkDeleteOrderReturnsWithUnknownId(): void
     {
-        // Before 9.2.2, an unknown id answers 404 and stops the deletion
-        $this->markTestSkippedByMinVersion('9.2.2');
         $orderReturnIds = [$this->seedOrderReturn(), $this->seedOrderReturn()];
+        $payload = ['orderReturnIds' => [$orderReturnIds[0], 999999, $orderReturnIds[1]]];
+
+        if (self::isVersionUnder('9.2.2')) {
+            // The unknown id stops the deletion: the order return before it is deleted, the one after it is kept
+            $this->bulkDeleteItems('/order-returns/bulk-delete', $payload, ['order_return_write'], Response::HTTP_NOT_FOUND);
+            $this->getItem('/order-returns/' . $orderReturnIds[0], ['order_return_read'], Response::HTTP_NOT_FOUND);
+            // Its lines answer 200, an unknown order return 404 (before 9.2.3 they mix the customized lines of the order)
+            $this->getItem('/order-returns/' . $orderReturnIds[1] . '/products', ['order_return_read']);
+
+            return;
+        }
 
         $this->bulkCommandItemsWithExpectedErrors(
             Request::METHOD_DELETE,
             '/order-returns/bulk-delete',
-            ['orderReturnIds' => [$orderReturnIds[0], 999999, $orderReturnIds[1]]],
+            $payload,
             [
                 [
                     'type' => OrderReturnNotFoundException::class,
@@ -422,15 +444,14 @@ class OrderReturnActionsEndpointTest extends ApiTestCase
 
     public function testBulkDeleteOrderReturnsWithInvalidBodies(): void
     {
-        // OrderReturnId rejects 0 in the command constructor
-        $this->bulkDeleteItems('/order-returns/bulk-delete', ['orderReturnIds' => [0]], ['order_return_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-
-        // The bulk command casts each id with (int): "3abc" must not reach it
-        $response = $this->bulkDeleteItems('/order-returns/bulk-delete', ['orderReturnIds' => ['3abc']], ['order_return_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        $this->assertValidationErrors([['propertyPath' => 'orderReturnIds[0]']], $response);
-
         // The ids are required
         $this->bulkDeleteItems('/order-returns/bulk-delete', ['orderReturnIds' => []], ['order_return_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->bulkDeleteItems('/order-returns/bulk-delete', null, ['order_return_write'], Response::HTTP_UNPROCESSABLE_ENTITY, ['json' => []]);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        // The command casts each id with (int): "3abc" must not reach it
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/order-returns/bulk-delete', 'orderReturnIds', ['order_return_write']);
     }
 }

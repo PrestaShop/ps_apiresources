@@ -49,9 +49,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             openapi: new OpenApiOperation(
                 summary: 'List the product lines of an order return.',
                 description: 'Not paginated. The customized lines come first. customizationId is 0 on a line without '
-                    . 'customization. Until the core lists only the lines of the queried return (PrestaShop#43434), the list '
-                    . 'also holds the customized lines of the other returns of the same order, lists a customized line '
-                    . 'twice and customizationFields is always empty.',
+                    . 'customization. Before 9.2.3 (PrestaShop#43434), the list also holds the customized lines '
+                    . 'of the other returns of the same order, lists a customized line twice and customizationFields is always empty.',
             ),
             CQRSQuery: GetOrderReturnProducts::class,
             scopes: ['order_return_read'],
@@ -64,7 +63,10 @@ use Symfony\Component\Validator\Constraints as Assert;
             ],
             openapi: new OpenApiOperation(
                 summary: 'Remove several product lines from an order return.',
-                description: 'Requires PrestaShop 9.2.2. The body is required. Answers the remaining lines, like '
+                description: 'Requires PrestaShop 9.2.2. The body is required: stagedProductRows is a list of '
+                    . '{orderDetailId, customizationId} objects (the generated request body shows strings), for example '
+                    . '{"stagedProductRows": [{"orderDetailId": 1, "customizationId": 42}]}. orderDetailId is required, '
+                    . 'customizationId defaults to 0, the line without customization. Answers the remaining lines, like '
                     . 'GET /order-returns/{orderReturnId}/products. An order return keeps at least one line (422), '
                     . 'counted from the number of rows sent. The rows that are not lines of the order return are '
                     . 'listed in a 207 response, each with a 404 error, and the other rows are deleted; that response '
@@ -125,7 +127,7 @@ class OrderReturnProductList
 
     /**
      * Customer-provided data of a customized line (file thumbnails, text inputs), empty for a classic line.
-     * Filled once the core lists the customization of the line (PrestaShop#43434).
+     * Always empty before PrestaShop 9.2.3 (PrestaShop#43434).
      *
      * @var OrderReturnCustomizationField[]
      */
