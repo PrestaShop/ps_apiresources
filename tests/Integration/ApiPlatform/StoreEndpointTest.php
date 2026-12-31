@@ -143,14 +143,13 @@ class StoreEndpointTest extends ApiTestCase
         $expected['city'] = 'Roubaix';
         $this->assertEquals($expected, $updated);
 
-        // A localized field replaces every language: the language left out gets the value of the default language
-        // when the legacy model requires the field (names, addresses), an empty value otherwise (notes)
+        // A localized field sent in one language keeps the other languages
         $updated = $this->partialUpdateItem('/stores/' . $storeId, [
             'names' => ['en-US' => 'Only EN'],
             'notes' => ['en-US' => 'Only EN note'],
         ], ['store_write']);
-        $expected['names'] = ['en-US' => 'Only EN', 'fr-FR' => 'Only EN'];
-        $expected['notes'] = ['en-US' => 'Only EN note', 'fr-FR' => ''];
+        $expected['names']['en-US'] = 'Only EN';
+        $expected['notes']['en-US'] = 'Only EN note';
         $this->assertEquals($expected, $updated);
 
         // An empty string clears the phone, the fax and the email, read back as null
