@@ -43,7 +43,11 @@ use Symfony\Component\Validator\Constraints as Assert;
             validationContext: ['groups' => ['Default', 'Create']],
             CQRSCommand: AddTaxRuleCommand::class,
             scopes: ['tax_rule_write'],
+            extraProperties: [
+                'minVersion' => '9.2.0',
+            ],
             CQRSCommandMapping: self::COMMAND_MAPPING,
+            // Until the created rule is read back: the response only carries the ids returned by the command
             experimentalOperation: true,
         ),
         new CQRSDelete(
@@ -51,7 +55,9 @@ use Symfony\Component\Validator\Constraints as Assert;
             requirements: ['taxRuleId' => '\d+'],
             CQRSCommand: DeleteTaxRuleCommand::class,
             scopes: ['tax_rule_write'],
-            experimentalOperation: true,
+            extraProperties: [
+                'minVersion' => '9.2.0',
+            ],
         ),
     ],
     normalizationContext: ['skip_null_values' => false],

@@ -40,6 +40,7 @@ use Symfony\Component\HttpFoundation\Response;
             uriTemplate: '/carriers/search-compatible-carriers',
             CQRSQuery: GetAvailableCarriers::class,
             scopes: ['carrier_read'],
+            experimentalOperation: true,
             // The scalar constructor of GetAvailableCarriers, required to build the query from
             // the request parameters, only exists since PrestaShop 9.2.0 (PrestaShop/PrestaShop#42022)
             extraProperties: [

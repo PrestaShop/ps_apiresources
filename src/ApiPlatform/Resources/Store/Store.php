@@ -75,11 +75,12 @@ use Symfony\Component\Validator\Constraints as Assert;
             requirements: ['storeId' => '\d+'],
             CQRSQuery: GetStoreForEditing::class,
             scopes: ['store_read'],
+            extraProperties: [
+                'minVersion' => '9.3.0',
+            ],
             CQRSQueryMapping: self::QUERY_MAPPING,
             openapi: new OpenApiOperation(
                 summary: 'Get a store.',
-                description: 'Before PrestaShop 9.3.0 the core query only returns storeId and enabled: imageUrl is null '
-                    . 'and the other fields are absent from the response.',
             ),
         ),
         new CQRSPartialUpdate(
@@ -289,7 +290,7 @@ class Store
 
     /**
      * Read only: the picture of a store is uploaded from the back office, the API cannot receive it yet. The default
-     * keeps the property initialized when the core maps no value (before 9.3.0, or a null mapped by the core).
+     * keeps the property initialized when the core maps no value (a null mapped by the core).
      */
     #[ApiProperty(
         writable: false,
