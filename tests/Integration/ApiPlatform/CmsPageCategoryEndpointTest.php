@@ -497,19 +497,20 @@ class CmsPageCategoryEndpointTest extends ApiTestCase
         $this->assertEquals($expectedCmsPageCategory, $this->getItem('/cms-pages/categories/' . $cmsPageCategory['cmsPageCategoryId'], ['cms_page_category_read']));
     }
 
-    public function testPartialUpdateOneLanguageReplacesTheOthers(): void
+    public function testPartialUpdateOneLanguage(): void
     {
         [$cmsPageCategoryId] = $this->createSeveral(['One language category']);
 
-        // The edit handler replaces every language of a localized field: the missing one becomes empty
         $cmsPageCategory = $this->partialUpdateItem('/cms-pages/categories/' . $cmsPageCategoryId, [
             'descriptions' => ['en-US' => 'Patched EN'],
         ], ['cms_page_category_write']);
+        // The languages not sent keep their value; older cores replace every language and empty the missing one
+        $frenchDescription = self::isVersionAtLeast('9.2.3') ? 'Description FR' : '';
         // The fields not sent keep their languages
         $expectedCmsPageCategory = $this->expectedCmsPageCategory($cmsPageCategoryId, [
             'names' => ['en-US' => 'One language category', 'fr-FR' => 'One language category'],
             'linkRewrites' => ['en-US' => 'bulk-0-en', 'fr-FR' => 'bulk-0-fr'],
-            'descriptions' => ['en-US' => 'Patched EN', 'fr-FR' => ''],
+            'descriptions' => ['en-US' => 'Patched EN', 'fr-FR' => $frenchDescription],
         ]);
         $this->assertEquals($expectedCmsPageCategory, $cmsPageCategory);
         $this->assertEquals($expectedCmsPageCategory, $this->getItem('/cms-pages/categories/' . $cmsPageCategoryId, ['cms_page_category_read']));

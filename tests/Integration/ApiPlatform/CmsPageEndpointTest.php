@@ -403,21 +403,29 @@ class CmsPageEndpointTest extends ApiTestCase
         $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPage['cmsPageId'], ['cms_page_read']));
     }
 
-    public function testPartialUpdateOneLanguageReplacesTheOthers(): void
+    public function testPartialUpdateOneLanguage(): void
     {
         [$cmsPageId] = $this->createSeveral(['One language page']);
 
-        // The edit handler replaces every language of a localized field: the missing one becomes empty, or takes the
-        // value of the default language for a required field
         $cmsPage = $this->partialUpdateItem('/cms-pages/' . $cmsPageId, [
             'contents' => ['en-US' => '<p>Patched EN</p>'],
             'titles' => ['en-US' => 'Patched EN'],
         ], ['cms_page_write']);
+        if (self::isVersionAtLeast('9.2.3')) {
+            // The languages not sent keep their value
+            $titles = ['en-US' => 'Patched EN', 'fr-FR' => 'One language page'];
+            $contents = ['en-US' => '<p>Patched EN</p>', 'fr-FR' => '<p>Content FR</p>'];
+        } else {
+            // Older cores replace every language: the missing one becomes empty, or takes the value of the default
+            // language for a required field
+            $titles = ['en-US' => 'Patched EN', 'fr-FR' => 'Patched EN'];
+            $contents = ['en-US' => '<p>Patched EN</p>', 'fr-FR' => ''];
+        }
         // The fields not sent keep their languages
         $expectedCmsPage = $this->expectedCmsPage($cmsPageId, [
-            'titles' => ['en-US' => 'Patched EN', 'fr-FR' => 'Patched EN'],
+            'titles' => $titles,
             'linkRewrites' => ['en-US' => 'bulk-0-en', 'fr-FR' => 'bulk-0-fr'],
-            'contents' => ['en-US' => '<p>Patched EN</p>', 'fr-FR' => ''],
+            'contents' => $contents,
         ]);
         $this->assertEquals($expectedCmsPage, $cmsPage);
         $this->assertEquals($expectedCmsPage, $this->getItem('/cms-pages/' . $cmsPageId, ['cms_page_read']));
