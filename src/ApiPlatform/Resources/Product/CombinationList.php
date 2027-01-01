@@ -27,6 +27,8 @@ use ApiPlatform\Metadata\ApiResource;
 use PrestaShop\Decimal\DecimalNumber;
 use PrestaShop\PrestaShop\Core\Domain\Product\Combination\Query\GetEditableCombinationsList;
 use PrestaShop\PrestaShop\Core\Domain\Product\Exception\ProductNotFoundException;
+use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\InvalidShopConstraintException;
+use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\ShopAssociationNotFound;
 use PrestaShop\PrestaShop\Core\Search\Filters\ProductCombinationFilters;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSPaginate;
 use Symfony\Component\HttpFoundation\Response;
@@ -59,6 +61,8 @@ use Symfony\Component\HttpFoundation\Response;
     ],
     exceptionToStatus: [
         ProductNotFoundException::class => Response::HTTP_NOT_FOUND,
+        ShopAssociationNotFound::class => Response::HTTP_NOT_FOUND,
+        InvalidShopConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class CombinationList

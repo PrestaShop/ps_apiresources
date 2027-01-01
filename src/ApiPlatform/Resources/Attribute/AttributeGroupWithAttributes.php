@@ -25,8 +25,10 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Attribute;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use PrestaShop\PrestaShop\Core\Domain\AttributeGroup\Query\GetAttributeGroupList;
+use PrestaShop\PrestaShop\Core\Domain\Shop\Exception\InvalidShopConstraintException;
 use PrestaShopBundle\ApiPlatform\Metadata\CQRSGetCollection;
 use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
+use Symfony\Component\HttpFoundation\Response;
 
 #[ApiResource(
     operations: [
@@ -47,6 +49,9 @@ use PrestaShopBundle\ApiPlatform\Metadata\LocalizedValue;
                 '[attributes]' => '[attributes]',
             ],
         ),
+    ],
+    exceptionToStatus: [
+        InvalidShopConstraintException::class => Response::HTTP_UNPROCESSABLE_ENTITY,
     ],
 )]
 class AttributeGroupWithAttributes

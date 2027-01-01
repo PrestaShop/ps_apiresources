@@ -413,6 +413,59 @@ class ProductMultiShopEndpointTest extends ApiTestCase
         ]);
     }
 
+    /**
+     * @dataProvider provideUnsupportedShopContexts
+     */
+    public function testUnsupportedShopContext(string $uri, string $scope, string $shopContext, ?string $minVersion = null): void
+    {
+        if (null !== $minVersion) {
+            $this->markTestSkippedByMinVersion($minVersion);
+        }
+
+        $this->getItem($uri . '?' . $shopContext, [$scope], Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public static function provideUnsupportedShopContexts(): iterable
+    {
+        $shopGroup = 'shopGroupId=' . self::DEFAULT_SHOP_GROUP_ID;
+        $shopCollection = 'shopIds=' . self::DEFAULT_SHOP_ID;
+        $allShops = 'allShops=1';
+
+        yield 'attribute groups, shop group' => ['/attributes/groups-with-attributes', 'attribute_group_read', $shopGroup];
+        yield 'product attribute groups, shop group' => ['/products/1/attribute-groups', 'product_read', $shopGroup];
+        yield 'combination, shop group' => ['/products/combinations/1', 'product_read', $shopGroup];
+
+        foreach (['shop group' => $shopGroup, 'shop collection' => $shopCollection, 'all shops' => $allShops] as $name => $shopContext) {
+            yield 'product images, ' . $name => ['/products/1/images', 'product_read', $shopContext];
+            // The older cores throw a generic exception that cannot be mapped
+            yield 'combinations, ' . $name => ['/products/1/combinations', 'product_read', $shopContext, '9.2.3'];
+            yield 'combination ids, ' . $name => ['/products/1/combination-ids', 'product_read', $shopContext, '9.2.3'];
+        }
+    }
+
+    public function testProductOutsideTheRequestedShop(): void
+    {
+        $product = $this->createItem('/products', [
+            'type' => ProductType::TYPE_COMBINATIONS,
+            'names' => [
+                'en-US' => 'second shop product',
+                'fr-FR' => 'produit de la deuxieme boutique',
+            ],
+        ], ['product_write'], Response::HTTP_CREATED, [
+            'extra' => [
+                'parameters' => [
+                    'shopId' => self::$secondShopId,
+                ],
+            ],
+        ]);
+
+        foreach (['images', 'combinations'] as $subResource) {
+            $uri = '/products/' . $product['productId'] . '/' . $subResource;
+            $this->getItem($uri . '?shopId=' . self::$secondShopId, ['product_read']);
+            $this->getItem($uri . '?shopId=' . self::DEFAULT_SHOP_ID, ['product_read'], Response::HTTP_NOT_FOUND);
+        }
+    }
+
     protected function getProduct(int $productId, int $shopId): array
     {
         return $this->getItem('/products/' . $productId, ['product_read'], Response::HTTP_OK, [
