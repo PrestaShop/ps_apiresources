@@ -68,7 +68,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'feature_write',
             ],
             CQRSQueryMapping: self::QUERY_MAPPING,
-            CQRSCommandMapping: self::COMMAND_MAPPING,
+            CQRSCommandMapping: self::UPDATE_COMMAND_MAPPING,
         ),
         new CQRSDelete(
             uriTemplate: '/features/{featureId}',
@@ -102,7 +102,12 @@ class Feature
     /**
      * @var int[]
      */
-    #[ApiProperty(openapiContext: ['example' => [1, 3]])]
+    #[ApiProperty(openapiContext: [
+        'description' => 'Shops associated with the feature. With multistore, a list sent on update replaces the '
+            . 'association, an update without shopIds keeps it. An empty list is refused; the existence of the shops is '
+            . 'not checked. Before PrestaShop 9.1.5, an update sending shopIds fails when multistore is enabled.',
+        'example' => [1, 3],
+    ])]
     #[Assert\NotBlank(allowNull: true)]
     #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
@@ -111,11 +116,16 @@ class Feature
 
     public const QUERY_MAPPING = [
         '[name]' => '[names]',
-        '[shopAssociation]' => '[shopIds]',
+        '[shopAssociationIds]' => '[shopIds]',
     ];
 
     public const COMMAND_MAPPING = [
         '[names]' => '[localizedNames]',
         '[shopIds]' => '[shopAssociation]',
+    ];
+
+    public const UPDATE_COMMAND_MAPPING = [
+        '[names]' => '[localizedNames]',
+        '[shopIds]' => '[associatedShopIds]',
     ];
 }

@@ -97,7 +97,7 @@ class FeatureEndpointTest extends ApiTestCase
         $this->assertArrayHasKey('featureId', $feature);
         $featureId = $feature['featureId'];
 
-        $this->assertSame($postData['names'], $feature['names']);
+        $this->assertEquals($this->expectedFeature($featureId), $feature);
 
         return $featureId;
     }
@@ -108,8 +108,7 @@ class FeatureEndpointTest extends ApiTestCase
     public function testGetFeature(int $featureId): int
     {
         $feature = $this->getItem('/features/' . $featureId, ['feature_read']);
-        $this->assertEquals($featureId, $feature['featureId']);
-        $this->assertArrayHasKey('names', $feature);
+        $this->assertEquals($this->expectedFeature($featureId), $feature);
 
         return $featureId;
     }
@@ -128,7 +127,8 @@ class FeatureEndpointTest extends ApiTestCase
         ];
 
         $updatedFeature = $this->partialUpdateItem('/features/' . $featureId, $patchData, ['feature_write']);
-        $this->assertSame($patchData['names'], $updatedFeature['names']);
+        $this->assertEquals($this->expectedFeature($featureId, $patchData), $updatedFeature);
+        $this->assertEquals($updatedFeature, $this->getItem('/features/' . $featureId, ['feature_read']));
 
         return $featureId;
     }
@@ -204,9 +204,43 @@ class FeatureEndpointTest extends ApiTestCase
         ], $validationErrorsResponse);
     }
 
+    public function testUpdateUnknownFeature(): void
+    {
+        $this->partialUpdateItem('/features/999999', ['names' => ['en-US' => 'Unknown feature']], ['feature_write'], Response::HTTP_NOT_FOUND);
+    }
+
     public function testInvalidIntegerLists(): void
     {
+        $feature = $this->createItem('/features', [
+            'names' => [
+                'en-US' => 'Feature with invalid shops EN',
+                'fr-FR' => 'Feature with invalid shops FR',
+            ],
+            'shopIds' => [1],
+        ], ['feature_write']);
+
         $this->assertIntegerListRejected(Request::METHOD_DELETE, '/features/bulk-delete', 'featureIds', ['feature_write']);
         $this->assertIntegerListRejected(Request::METHOD_POST, '/features', 'shopIds', ['feature_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PATCH, '/features/' . $feature['featureId'], 'shopIds', ['feature_write']);
+
+        $emptyListErrors = $this->partialUpdateItem('/features/' . $feature['featureId'], ['shopIds' => []], ['feature_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertValidationErrors([
+            [
+                'propertyPath' => 'shopIds',
+                'message' => 'This value should not be blank.',
+            ],
+        ], $emptyListErrors);
+    }
+
+    private function expectedFeature(int $featureId, array $overrides = []): array
+    {
+        return array_replace([
+            'featureId' => $featureId,
+            'names' => [
+                'en-US' => 'Feature EN',
+                'fr-FR' => 'Feature FR',
+            ],
+            'shopIds' => [1],
+        ], $overrides);
     }
 }
