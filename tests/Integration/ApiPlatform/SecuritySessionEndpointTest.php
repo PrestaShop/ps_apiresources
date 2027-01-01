@@ -22,6 +22,10 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use PrestaShop\PrestaShop\Core\Domain\Exception\BulkCommandExceptionInterface;
+use PrestaShop\PrestaShop\Core\Domain\Security\Exception\CannotBulkDeleteSessionException;
+use PrestaShop\PrestaShop\Core\Domain\Security\Exception\SessionNotFoundException;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -284,25 +288,45 @@ class SecuritySessionEndpointTest extends ApiTestCase
     }
 
     /**
-     * The repository deletes the sessions one by one and stops at the first unknown id: the ones before it
-     * are deleted, the ones after it are kept.
+     * An unknown id in the batch. Cores whose CannotBulkDeleteSessionException is a bulk command exception
+     * keep deleting past it and report it per id (207); older cores stop at it with a 404, so the sessions
+     * before it are deleted and the ones after it are kept.
      *
      * @dataProvider getSessionTypes
      */
-    public function testBulkDeleteStopsAtFirstUnknownSession(string $type): void
+    public function testBulkDeleteWithUnknownSession(string $type): void
     {
         $deletedId = $this->seedSession($type);
-        $keptId = $this->seedSession($type);
+        $nextId = $this->seedSession($type);
+        $url = '/' . $type . '-sessions/bulk-delete';
+        $data = ['sessionIds' => [$deletedId, 99999, $nextId]];
+        $scopes = [$type . '_session_write'];
+        $reportsEveryId = is_subclass_of(CannotBulkDeleteSessionException::class, BulkCommandExceptionInterface::class);
 
-        $this->bulkDeleteItems(
-            '/' . $type . '-sessions/bulk-delete',
-            ['sessionIds' => [$deletedId, 99999, $keptId]],
-            [$type . '_session_write'],
-            Response::HTTP_NOT_FOUND
-        );
+        if ($reportsEveryId) {
+            $this->bulkCommandItemsWithExpectedErrors(
+                Request::METHOD_DELETE,
+                $url,
+                $data,
+                [
+                    [
+                        'type' => SessionNotFoundException::class,
+                        'status' => Response::HTTP_NOT_FOUND,
+                        'message' => ucfirst($type) . 'Session #99999 was not found',
+                    ],
+                ],
+                $scopes
+            );
+        } else {
+            $this->bulkDeleteItems($url, $data, $scopes, Response::HTTP_NOT_FOUND);
+        }
 
         $listed = $this->listedIds('/' . $type . '-sessions?orderBy=sessionId&sortOrder=desc', [$type . '_session_read']);
         $this->assertNotContains($deletedId, $listed);
-        $this->assertContains($keptId, $listed);
+        if ($reportsEveryId) {
+            $this->assertNotContains($nextId, $listed);
+        } else {
+            $this->assertContains($nextId, $listed);
+        }
     }
 }
