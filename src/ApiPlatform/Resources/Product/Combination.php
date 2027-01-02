@@ -34,6 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSGet(
             uriTemplate: '/products/combinations/{combinationId}',
+            requirements: ['combinationId' => '\d+'],
             CQRSQuery: GetCombinationForEditing::class,
             scopes: [
                 'product_read',

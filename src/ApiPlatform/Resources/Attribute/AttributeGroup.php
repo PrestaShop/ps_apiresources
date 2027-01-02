@@ -43,6 +43,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/attributes/groups/{attributeGroupId}',
+            requirements: ['attributeGroupId' => '\d+'],
             CQRSQuery: GetAttributeGroupForEditing::class,
             scopes: [
                 'attribute_group_read',

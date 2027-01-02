@@ -15,5 +15,6 @@ rules:
     - PsApiResourcesTest\PHPStan\ApiResourcePropertyTypeRule
     - PsApiResourcesTest\PHPStan\ApiResourceNormalizerRule
     - PsApiResourcesTest\PHPStan\ApiResourceOperationScopesRule
+    - PsApiResourcesTest\PHPStan\ApiResourceIdRequirementRule
     - PsApiResourcesTest\PHPStan\ApiResourceProcessorProviderRule
     - PsApiResourcesTest\PHPStan\ApiResourceIntegerListRule

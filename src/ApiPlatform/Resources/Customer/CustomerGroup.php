@@ -47,6 +47,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new CQRSGet(
             uriTemplate: '/customers/groups/{customerGroupId}',
+            requirements: ['customerGroupId' => '\d+'],
             // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
             extraProperties: [
                 'minVersion' => '9.3.0',
@@ -79,6 +80,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSPartialUpdate(
             uriTemplate: '/customers/groups/{customerGroupId}',
+            requirements: ['customerGroupId' => '\d+'],
             // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
             extraProperties: [
                 'minVersion' => '9.3.0',
@@ -97,6 +99,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/customers/groups/{customerGroupId}',
+            requirements: ['customerGroupId' => '\d+'],
             // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
             extraProperties: [
                 'minVersion' => '9.3.0',

@@ -33,6 +33,7 @@ use Symfony\Component\HttpFoundation\Response;
     operations: [
         new CQRSGetCollection(
             uriTemplate: '/products/{productId}/images',
+            requirements: ['productId' => '\d+'],
             CQRSQuery: GetProductImages::class,
             scopes: [
                 'product_read',

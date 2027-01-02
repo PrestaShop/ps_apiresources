@@ -1,0 +1,65 @@
+<?php
+/**
+ * Copyright since 2007 PrestaShop SA and Contributors
+ * PrestaShop is an International Registered Trademark & Property of PrestaShop SA
+ *
+ * NOTICE OF LICENSE
+ *
+ * This source file is subject to the Academic Free License version 3.0
+ * that is bundled with this package in the file LICENSE.md.
+ * It is also available through the world-wide-web at this URL:
+ * https://opensource.org/licenses/AFL-3.0
+ * If you did not receive a copy of the license and are unable to
+ * obtain it through the world-wide-web, please send an email
+ * to license@prestashop.com so we can send you a copy immediately.
+ *
+ * @author    PrestaShop SA and Contributors <contact@prestashop.com>
+ * @copyright Since 2007 PrestaShop SA and Contributors
+ * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License version 3.0
+ */
+
+declare(strict_types=1);
+
+namespace PsApiResourcesTest\Unit\PHPStan;
+
+use PHPStan\Rules\Rule;
+use PHPStan\Testing\RuleTestCase;
+use PsApiResourcesTest\PHPStan\ApiResourceIdRequirementRule;
+
+/**
+ * @extends RuleTestCase<ApiResourceIdRequirementRule>
+ */
+final class ApiResourceIdRequirementRuleTest extends RuleTestCase
+{
+    protected function getRule(): Rule
+    {
+        return new ApiResourceIdRequirementRule();
+    }
+
+    public static function getAdditionalConfigFiles(): array
+    {
+        return [__DIR__ . '/phpstan-test.neon'];
+    }
+
+    public function testIdentifiersWithoutDigitRequirementAreReported(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/Fixture/id_requirement.php'],
+            [
+                [
+                    'API operation CQRSPartialUpdate /stubs/{stubId}: identifier {stubId} must carry requirements: [\'stubId\' => \'\d+\'].',
+                    37,
+                ],
+                [
+                    'API operation CQRSDelete /stubs/{stubId}/parts/{partId}/{mode}: identifier {partId} must carry requirements: [\'partId\' => \'\d+\'].',
+                    40,
+                ],
+            ]
+        );
+    }
+
+    public function testClassWithoutApiResourceIsIgnored(): void
+    {
+        $this->analyse([__DIR__ . '/Fixture/skip_no_attribute.php'], []);
+    }
+}

@@ -38,6 +38,7 @@ use PrestaShopBundle\ApiPlatform\Provider\QueryListProvider;
     operations: [
         new CQRSUpdate(
             uriTemplate: '/hooks/{hookId}/status',
+            requirements: ['hookId' => '\d+'],
             CQRSCommand: UpdateHookStatusCommand::class,
             CQRSQuery: GetHook::class,
             scopes: ['hook_write'],

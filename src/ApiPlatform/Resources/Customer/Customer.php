@@ -100,6 +100,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new CQRSDelete(
             uriTemplate: '/customers/{customerId}',
+            requirements: ['customerId' => '\d+'],
             CQRSCommand: DeleteCustomerCommand::class,
             scopes: [
                 'customer_write',
