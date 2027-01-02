@@ -752,4 +752,14 @@ class DiscountEndpointTest extends ApiTestCase
             ],
         ], $response);
     }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/discounts/bulk-delete', 'discountIds', ['discount_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PATCH, '/discounts/bulk-update-status', 'discountIds', ['discount_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/discounts', 'customerGroupIds', ['discount_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/discounts', 'carrierIds', ['discount_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/discounts', 'countryIds', ['discount_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/discounts', 'compatibleDiscountTypeIds', ['discount_write']);
+    }
 }

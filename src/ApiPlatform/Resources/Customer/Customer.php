@@ -172,6 +172,7 @@ class Customer
      */
     #[Assert\NotBlank(groups: ['Create'])]
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $groupIds;
 
     #[ApiProperty(openapiContext: ['type' => 'integer', 'example' => 1])]

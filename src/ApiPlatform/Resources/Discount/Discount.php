@@ -207,6 +207,7 @@ class Discount
             'description' => 'Customer group IDs for which the discount is valid',
         ]
     )]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public ?array $customerGroupIds;
 
     /**
@@ -217,6 +218,7 @@ class Discount
             'description' => 'Carrier IDs for which the discount is valid',
         ]
     )]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public ?array $carrierIds;
 
     /**
@@ -227,6 +229,7 @@ class Discount
             'description' => 'Country IDs for which the discount is valid',
         ]
     )]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public ?array $countryIds;
 
     /**
@@ -237,6 +240,7 @@ class Discount
             'description' => 'Discount Type IDs compatible with the discount',
         ]
     )]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public ?array $compatibleDiscountTypeIds;
     // End of conditions/compatibility values
 

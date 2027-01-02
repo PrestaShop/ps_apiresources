@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -142,14 +143,13 @@ class StoreEndpointTest extends ApiTestCase
         $expected['city'] = 'Roubaix';
         $this->assertEquals($expected, $updated);
 
-        // A localized field replaces every language: the language left out gets the value of the default language
-        // when the legacy model requires the field (names, addresses), an empty value otherwise (notes)
+        // A localized field sent in one language keeps the other languages
         $updated = $this->partialUpdateItem('/stores/' . $storeId, [
             'names' => ['en-US' => 'Only EN'],
             'notes' => ['en-US' => 'Only EN note'],
         ], ['store_write']);
-        $expected['names'] = ['en-US' => 'Only EN', 'fr-FR' => 'Only EN'];
-        $expected['notes'] = ['en-US' => 'Only EN note', 'fr-FR' => ''];
+        $expected['names']['en-US'] = 'Only EN';
+        $expected['notes']['en-US'] = 'Only EN note';
         $this->assertEquals($expected, $updated);
 
         // An empty string clears the phone, the fax and the email, read back as null
@@ -559,5 +559,15 @@ class StoreEndpointTest extends ApiTestCase
     private function getStateId(string $isoCode): int
     {
         return (int) \Db::getInstance()->getValue('SELECT id_state FROM `' . _DB_PREFIX_ . 'state` WHERE iso_code = "' . pSQL($isoCode) . '"');
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/stores/bulk-delete', 'storeIds', ['store_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/stores/bulk-update-status', 'storeIds', ['store_write']);
+        // The store commands exist from PrestaShop 9.3.0
+        if (self::isVersionAtLeast('9.3.0')) {
+            $this->assertIntegerListRejected(Request::METHOD_POST, '/stores', 'shopIds', ['store_write']);
+        }
     }
 }

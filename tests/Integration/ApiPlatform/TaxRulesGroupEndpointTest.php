@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -529,5 +530,12 @@ class TaxRulesGroupEndpointTest extends ApiTestCase
             'rate' => 10.0,
             'description' => 'API test rule ' . $isoCode,
         ];
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/tax-rules-groups/bulk-delete', 'taxRulesGroupIds', ['tax_rules_group_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/tax-rules-groups/bulk-update-status', 'taxRulesGroupIds', ['tax_rules_group_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/tax-rules-groups', 'shopIds', ['tax_rules_group_write']);
     }
 }

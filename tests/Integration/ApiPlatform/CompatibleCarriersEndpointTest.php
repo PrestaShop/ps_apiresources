@@ -94,7 +94,7 @@ class CompatibleCarriersEndpointTest extends ApiTestCase
             'shippingMethod' => 2,
             'rangeBehavior' => 0,
             // Zone 1 is "Europe" in the default fixtures.
-            'zones' => [1],
+            'zoneIds' => [1],
             'associatedShopIds' => [1],
         ], ['carrier_write']);
         $carrierId = $carrier['carrierId'];

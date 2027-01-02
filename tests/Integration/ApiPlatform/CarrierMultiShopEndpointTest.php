@@ -100,7 +100,7 @@ class CarrierMultiShopEndpointTest extends ApiTestCase
             'free' => false,
             'shippingMethod' => ShippingMethod::BY_PRICE,
             'rangeBehavior' => OutOfRangeBehavior::USE_HIGHEST_RANGE,
-            'zones' => [1],
+            'zoneIds' => [1],
             'associatedShopIds' => [self::DEFAULT_SHOP_ID, self::$secondShopId],
         ];
     }

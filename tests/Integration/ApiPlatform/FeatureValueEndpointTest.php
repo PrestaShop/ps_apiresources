@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -195,5 +196,10 @@ class FeatureValueEndpointTest extends ApiTestCase
                 'message' => '"Invalid<" is invalid',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/features/values/bulk-delete', 'featureValueIds', ['feature_value_write']);
     }
 }

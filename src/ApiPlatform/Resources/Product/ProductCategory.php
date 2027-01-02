@@ -93,9 +93,11 @@ class ProductCategory
     #[Assert\NotBlank(groups: ['SetCategories'])]
     #[Assert\Positive(groups: ['SetCategories'])]
     public ?int $defaultCategoryId;
-
+    /**
+     * @var int[]
+     */
     #[Assert\NotBlank(groups: ['SetCategories'])]
-    #[Assert\All([new Assert\Positive()], groups: ['SetCategories'])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()], groups: ['SetCategories'])])]
     public ?array $categoryIds = null;
 
     public const COMMAND_MAPPING = [

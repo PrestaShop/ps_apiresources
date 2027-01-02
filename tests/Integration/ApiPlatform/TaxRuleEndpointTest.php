@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -395,5 +396,10 @@ class TaxRuleEndpointTest extends ApiTestCase
         ], ['tax_rule_write']);
 
         return $taxRule['taxRuleId'];
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/tax-rules', 'stateIds', ['tax_rule_write'], true);
     }
 }

@@ -63,6 +63,11 @@ class SearchAliasEndpointTest extends ApiTestCase
             '/search-aliases/dress',
         ];
 
+        yield 'delete endpoint' => [
+            'DELETE',
+            '/search-aliases/dress',
+        ];
+
         yield 'list endpoint' => [
             'GET',
             '/search-aliases',
@@ -454,6 +459,46 @@ class SearchAliasEndpointTest extends ApiTestCase
             $response = $this->getItem('/search-aliases/' . $searchAlias, ['search_alias_read']);
             $this->assertEquals([], $response['aliases']);
         }
+    }
+
+    public function testDeleteSearchAlias(): void
+    {
+        $searchTerm = 'winter coat';
+        $this->createItem('/search-aliases', [
+            'searchTerm' => $searchTerm,
+            'aliases' => [
+                [
+                    'alias' => 'winter-cot',
+                    'enabled' => true,
+                ],
+                [
+                    'alias' => 'winter-jacket',
+                    'enabled' => false,
+                ],
+            ],
+        ], ['search_alias_write'], Response::HTTP_CREATED);
+        // Another search term, left untouched by the deletion
+        $this->createItem('/search-aliases', [
+            'searchTerm' => 'winter hat',
+            'aliases' => [
+                [
+                    'alias' => 'winter-hatt',
+                    'enabled' => true,
+                ],
+            ],
+        ], ['search_alias_write'], Response::HTTP_CREATED);
+
+        $this->assertNull($this->deleteItem('/search-aliases/' . rawurlencode($searchTerm), ['search_alias_write']));
+
+        // Like the GET of an unknown search term, the deleted one answers an empty list of aliases
+        $this->assertEquals(
+            ['searchTerm' => $searchTerm, 'aliases' => []],
+            $this->getItem('/search-aliases/' . rawurlencode($searchTerm), ['search_alias_read'])
+        );
+        $this->assertSearchAliasExistsInDatabase('winter hat', 'winter-hatt', true);
+
+        // Deleting a search term without aliases is not an error
+        $this->assertNull($this->deleteItem('/search-aliases/' . rawurlencode($searchTerm), ['search_alias_write']));
     }
 
     public function testSearchAliasPermissions(): void

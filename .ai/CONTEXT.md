@@ -177,6 +177,11 @@ existing deviation is never a precedent.
 - **Plural, lowercase, kebab-case**: `/contacts`, `/attributes/groups`,
   `/tax-rules-groups` — never `/contact`, `/attributeGroups`, or
   `/taxRulesGroups`.
+- **Singleton resources** (no identifier, no collection: settings, a
+  status) keep a singular kebab-case name, the plural would suggest a
+  collection: `/image-settings`, `/search-indexation`. A name the Rector
+  would pluralize is listed in
+  `ApiResourceUriTemplateRector::SINGLETON_DOMAINS`.
 - **Sub-resources** nest under the parent ID:
   `/products/{productId}/combinations`,
   `/categories/{categoryId}/cover`. A segment is singular only for a
@@ -238,7 +243,7 @@ a review does not flag them, and a new endpoint never copies them.
 |----------|----------|
 | `PUT /manufacturers/bulk-delete`, `PUT /taxes/bulk-delete` (`CQRSUpdate`) | `DELETE` + `CQRSDelete` |
 | `PUT /categories/bulk-update-status`, `PUT /modules/bulk-update-status`, `PUT /stores/bulk-update-status`, `PUT /tax-rules-groups/bulk-update-status`, `PUT /zones/bulk-update-status`, `PUT /countries/bulk-update-status` + `bulk-update-zone` (not released yet) (`CQRSUpdate`) | `PATCH` + `CQRSPartialUpdate` |
-| `PUT /taxes/bulk-set-status`; `PUT /customers/bulk-enable` + `bulk-disable`; `PUT /suppliers/bulk-enable` + `bulk-disable` | one `PATCH /x/bulk-update-status`, the value in the body |
+| `PUT /taxes/bulk-set-status`; `PUT /customers/bulk-enable` + `bulk-disable`; `PUT /suppliers/bulk-enable` + `bulk-disable`; `PATCH /cms-pages/bulk-enable` + `bulk-disable`, `PATCH /cms-pages/categories/bulk-enable` + `bulk-disable` (not released yet, one core command per status) | one `PATCH /x/bulk-update-status`, the value in the body |
 | `PUT /modules/bulk-uninstall` | `POST` when no method fits |
 | `PATCH /categories/{categoryId}/status`, `PATCH /tax-rules-groups/{taxRulesGroupId}/set-status`, `PUT /hooks/{hookId}/status`, `PUT /modules/{technicalName}/status` | the `PATCH` of the resource (`enabled`), or a `toggle-status` without value (`/zones`, `/stores`, `/countries`); a rule of the reviews of 2026-03, the ADR still gives `/hooks/{hookId}/status` as its sub part example |
 
@@ -272,6 +277,7 @@ or `is` prefix, `enabled` for a status, the mappings instead of
 | Rule                                          | Correct                  | Wrong                          |
 |-----------------------------------------------|--------------------------|--------------------------------|
 | Identifier — domain name + `Id`, with `#[ApiProperty(identifier: true)]` | `$contactId` | `$id` |
+| Reference to another entity — its domain name + `Id`, a list + `Ids` (the PHPStan rule of integer lists keys on the suffix) | `$defaultCategoryId`, `$zoneIds`, `$shopIds` | `$defaultCategory`, `$zones` |
 | Boolean — no `is` prefix                      | `$enabled`, `$ready`     | `$isEnabled`, `$isReady`       |
 | Status uses `enabled`, not `active` / `status`| `$enabled`               | `$active`, `$status`           |
 | Localized fields — no `localized` prefix      | `$names`                 | `$localizedNames`              |
@@ -281,7 +287,7 @@ or `is` prefix, `enabled` for a status, the mappings instead of
 | API names, never database columns             | `$customerId`, `$firstName`, `$companyName`, `$defaultGroupId` | `$id_customer`, `$firstname`, `$company` |
 | Flags are real booleans                       | `public bool $enabled`   | `public int $active` (a `0`/`1` tiny int) |
 | Legacy rows flattened in an array — rebuilt in camelCase with `@index` mappings | `'[rows][@index][id_order]' => '[orders][@index][orderId]'` | `id_order` leaking in the payload |
-| Response keys are the create payload keys     | `names` in, `names` out  | `localizedNames` in, `names` out |
+| Same contract in read and write: the keys and the shape of a GET response are the ones of the create and update payloads, so a GET body edited and sent back is a valid write | `names` in, `names` out; `redirectOption: {redirectType, redirectTargetId}` in and out | `localizedNames` in, `names` out; a sub object on write and flat fields on read |
 
 A nullable property is nullable only when the core can return `null`
 for it (check the handler, not just the query result signature). A
@@ -376,6 +382,22 @@ public array $validOrders;
   violation on the API field (`reductionAmount.amount`), a 400 before. The property
   description says what `null` does and which fields are required beyond
   the signature (`currencyId` when `0` throws), for the older cores too.
+  The setter couples its parameters, so the read gives the same sub
+  object, filled by the query mapping
+  (`'[productSeoOptions][redirectType]' => '[redirectOption][redirectType]'`),
+  never flat fields next to it. The same goes for a value object with
+  several constructor parameters (`Category` `RedirectOption`).
+- The keys of such a sub object follow the naming rules (`redirectTargetId`
+  for the `$redirectTarget` id parameter), mapped key by key inside the sub
+  object: `'[redirectOption][redirectTargetId]' => '[redirectOption][redirectTarget]'`.
+  A mapping copies without removing, the API key stays in the sub object:
+  the core passes the setter only its own parameters from 9.2.3, and
+  documents the renamed key in the OpenAPI schema.
+  Before 9.2.3 the core passed every key of the sub object to the setter,
+  so `Product` also rebuilds it under a temporary key copied back over
+  `redirectOption`, commented as to remove once the module requires 9.2.3.
+  A value object built by the serializer (the category's `RedirectOption`)
+  ignores extra keys and needs no such fallback.
 
 Real example: `src/ApiPlatform/Resources/Customer/CustomerDetails.php`
 with `src/ApiPlatform/Resources/Customer/Dto/`.
@@ -570,6 +592,11 @@ examples: [`MULTISHOP.md`](./MULTISHOP.md).
 
   This is enforced by the `ApiResourcePropertyTypeRule` PHPStan rule in
   CI.
+- Every integer list (`@var int[]`) of a writable resource validates each
+  element with `All([Sequentially([Type('integer'), ...])])`, plus
+  `Positive` on an id list (`{entities}Ids`)
+  ([`ERRORS.md`](./ERRORS.md) → "Validation"), enforced by the
+  `ApiResourceIntegerListRule` PHPStan rule.
 - Don't add an endpoint serving data another endpoint already serves to
   the same caller — a functional duplicate: `GetCountryRequiredFields`
   repeats two fields of `GET /countries/{countryId}`, `GetProductIsEnabled`
@@ -699,10 +726,14 @@ for the patterns above:
 - **Nullable DTOs of multi-parameter setters** (`minimumAmount`,
   `reductionAmount`, their required fields in the description) —
   `src/ApiPlatform/Resources/Discount/Discount.php` with
-  `src/ApiPlatform/Resources/Discount/Dto/`, the only resource using the
-  pattern; an experimental domain still evolving, copy the two properties
-  and their DTOs, not the resource (`productConditions` keeps the legacy
-  hand-written schema: a DTO list filled from a query needs 9.2.2).
+  `src/ApiPlatform/Resources/Discount/Dto/`; an experimental domain still
+  evolving, copy the two properties and their DTOs, not the resource
+  (`productConditions` keeps the legacy hand-written schema: a DTO list
+  filled from a query needs 9.2.2).
+- **Coupled parameters with a renamed key, same sub object in read and
+  write** (`redirectOption`) — `Product` and `Category` with
+  `ProductRedirectOption` / `CategoryRedirectOption`: the query mapping
+  fills the sub object, the command mapping rebuilds the core parameters.
 - **Exception mapping** — see [`ERRORS.md`](./ERRORS.md) (`OrderReturn`).
 - **Shop association** — see [`MULTISHOP.md`](./MULTISHOP.md)
   (`CustomerGroup`, `Product`, `CombinationList`).

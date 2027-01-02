@@ -48,6 +48,10 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSGet(
             uriTemplate: '/customers/groups/{customerGroupId}',
             requirements: ['customerGroupId' => '\d+'],
+            // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
+            extraProperties: [
+                'minVersion' => '9.3.0',
+            ],
             CQRSQuery: GetCustomerGroupForEditing::class,
             scopes: [
                 'customer_group_read',
@@ -66,9 +70,10 @@ use Symfony\Component\Validator\Constraints as Assert;
                 '[groupId]' => '[customerGroupId]',
                 '[names]' => '[localizedNames]',
             ],
+            // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
             extraProperties: [
-                // The shops of the context are used only when the payload has no shopIds (PrestaShop 9.2.0 and later,
-                // shopIds is required on older versions)
+                'minVersion' => '9.3.0',
+                // The shops of the context are used only when the payload has no shopIds
                 'defaultValues' => ['shopIds' => '[_context][shopIds]'],
             ],
             validationContext: ['groups' => ['Default', 'Create']],
@@ -76,6 +81,10 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSPartialUpdate(
             uriTemplate: '/customers/groups/{customerGroupId}',
             requirements: ['customerGroupId' => '\d+'],
+            // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
+            extraProperties: [
+                'minVersion' => '9.3.0',
+            ],
             read: false,
             CQRSCommand: EditCustomerGroupCommand::class,
             CQRSQuery: GetCustomerGroupForEditing::class,
@@ -91,6 +100,10 @@ use Symfony\Component\Validator\Constraints as Assert;
         new CQRSDelete(
             uriTemplate: '/customers/groups/{customerGroupId}',
             requirements: ['customerGroupId' => '\d+'],
+            // The customer group endpoints rely on the customer group CQRS classes of PrestaShop 9.3.0
+            extraProperties: [
+                'minVersion' => '9.3.0',
+            ],
             CQRSCommand: DeleteCustomerGroupCommand::class,
             scopes: [
                 'customer_group_write',
@@ -125,7 +138,7 @@ class CustomerGroup
     public bool $displayPriceTaxExcluded;
 
     #[Assert\NotNull(groups: ['Create'])]
-    public bool $showPrice;
+    public bool $showPrices;
 
     /**
      * @var int[]
@@ -136,9 +149,12 @@ class CustomerGroup
     ])]
     // Never fires from PrestaShop 9.2.0, the default value is set before the validation
     #[Assert\NotNull(groups: ['Create'])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     public const QUERY_MAPPING = [
+        // Null unless the request targets a single shop: the query then reads no authorized modules
+        '[_context][shopConstraint][shopId]' => '[shopId]',
         '[id]' => '[customerGroupId]',
         '[localizedNames]' => '[names]',
         '[reduction]' => '[reductionPercent]',

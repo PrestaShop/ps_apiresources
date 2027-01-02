@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\LanguageResetter;
@@ -404,5 +405,11 @@ class ManufacturerEndpointTest extends ApiTestCase
         $manufacturerData['shortDescriptions']['en-US'] = 'updated short description en<script>';
 
         $validationErrorsResponse = $this->partialUpdateItem('/manufacturers/' . $manufacturerId, $manufacturerData, ['manufacturer_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/manufacturers/bulk-delete', 'manufacturerIds', ['manufacturer_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/manufacturers', 'shopIds', ['manufacturer_write']);
     }
 }

@@ -22,6 +22,7 @@ namespace PrestaShop\Module\APIResources\ApiPlatform\Resources\Category;
 
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
+use PrestaShop\Module\APIResources\ApiPlatform\Resources\Category\Dto\CategoryRedirectOption;
 use PrestaShop\Module\APIResources\Validation\IframeValidationGroupsResolver;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\DefaultLanguage;
 use PrestaShop\PrestaShop\Core\ConstraintValidator\Constraints\TypedRegex;
@@ -181,15 +182,16 @@ class Category
 
     public int $parentCategoryId;
 
-    public string $redirectType;
-
-    public ?int $redirectTarget = null;
+    #[ApiProperty(openapiContext: ['description' => 'Redirection when the category is not displayed: redirectType and redirectTargetId are set together, redirectTargetId 0 when there is no target.'])]
+    #[Assert\Valid]
+    public CategoryRedirectOption $redirectOption;
 
     /**
      * @var int[]
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank(allowNull: true)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     public const QUERY_MAPPING = [
@@ -202,10 +204,13 @@ class Category
         '[metaTitle]' => '[metaTitles]',
         '[metaDescription]' => '[metaDescriptions]',
         '[linkRewrite]' => '[linkRewrites]',
+        '[redirectType]' => '[redirectOption][redirectType]',
+        '[redirectTarget][id]' => '[redirectOption][redirectTargetId]',
         '[parentId]' => '[parentCategoryId]',
     ];
 
     public const COMMAND_MAPPING = [
+        '[redirectOption][redirectTargetId]' => '[redirectOption][redirectTarget]',
         '[names]' => '[localizedNames]',
         '[enabled]' => '[isEnabled]',
         '[descriptions]' => '[localizedDescriptions]',

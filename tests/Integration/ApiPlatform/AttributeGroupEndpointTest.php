@@ -20,6 +20,7 @@
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -557,5 +558,11 @@ class AttributeGroupEndpointTest extends ApiTestCase
             $validationErrorsResponse = $this->partialUpdateItem('/attributes/groups/' . $attributeGroupId, $updateData['data'], ['attribute_group_write'], Response::HTTP_UNPROCESSABLE_ENTITY);
             $this->assertValidationErrors($updateData['expectedErrors'], $validationErrorsResponse);
         }
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/attributes/groups/bulk-delete', 'attributeGroupIds', ['attribute_group_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/attributes/groups', 'shopIds', ['attribute_group_write']);
     }
 }

@@ -181,6 +181,7 @@ class Carrier
      */
     #[Assert\NotBlank(groups: ['Create'])]
     #[Assert\Count(min: 1)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type(['integer', 'digit']), new Assert\Positive()])])]
     public array $associatedGroupIds;
 
     public bool $additionalHandlingFee;
@@ -211,7 +212,8 @@ class Carrier
      */
     #[Assert\NotBlank(groups: ['Create'])]
     #[Assert\Count(min: 1)]
-    public array $zones;
+    #[Assert\All([new Assert\Sequentially([new Assert\Type(['integer', 'digit']), new Assert\Positive()])])]
+    public array $zoneIds;
 
     /**
      * When the create payload omits the shops, they default to the ones of the request context: the shops of
@@ -222,6 +224,7 @@ class Carrier
      */
     #[Assert\NotBlank(groups: ['Create'])]
     #[Assert\Count(min: 1)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type(['integer', 'digit']), new Assert\Positive()])])]
     public array $associatedShopIds;
 
     public int $ordersCount;
@@ -250,6 +253,7 @@ class Carrier
     ];
 
     public const QUERY_MAPPING = [
+        '[zones]' => '[zoneIds]',
         '[_context][shopConstraint]' => '[shopConstraint]',
         '[active]' => '[enabled]',
         '[localizedDelay]' => '[delays]',
@@ -262,6 +266,7 @@ class Carrier
      * The logo is uploaded as a file, and the commands expect its path, which the File exposes as pathName.
      */
     public const CREATE_COMMAND_MAPPING = [
+        '[zoneIds]' => '[zones]',
         '[delays]' => '[localizedDelay]',
         '[enabled]' => '[active]',
         '[additionalHandlingFee]' => '[hasAdditionalHandlingFee]',
@@ -274,6 +279,7 @@ class Carrier
     ];
 
     public const UPDATE_COMMAND_MAPPING = [
+        '[zoneIds]' => '[zones]',
         '[delays]' => '[localizedDelay]',
         '[enabled]' => '[active]',
         '[free]' => '[isFree]',

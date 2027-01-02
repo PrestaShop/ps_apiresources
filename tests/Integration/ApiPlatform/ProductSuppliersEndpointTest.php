@@ -23,6 +23,7 @@ declare(strict_types=1);
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductType;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\ProductResetter;
@@ -361,5 +362,11 @@ class ProductSuppliersEndpointTest extends ApiTestCase
                 'message' => 'This value should be either positive or zero.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        // The requests are refused by the validation, before any command: the fixture product 1 is never modified
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/products/1/suppliers', 'supplierIds', ['product_write']);
     }
 }

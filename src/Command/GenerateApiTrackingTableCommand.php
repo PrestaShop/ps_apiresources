@@ -40,6 +40,7 @@ class GenerateApiTrackingTableCommand extends Command
     private const REASON_BACK_OFFICE_UI = 'Back office UI feature, out of API scope';
     private const USELESS_DUPLICATE = 'Duplicate of another endpoint, not relevant for the Admin API';
     private const REASON_REPLACED_BY_ADMIN_API = 'Legacy webservice feature, replaced by the Admin API';
+    private const REASON_RAW_DATABASE_ACCESS = 'Raw access to the database, a security risk once opened through an API';
 
     /**
      * CQRS commands and queries that are intentionally NOT meant to be exposed as Admin API
@@ -75,6 +76,29 @@ class GenerateApiTrackingTableCommand extends Command
         'DeleteWebserviceKeyCommand' => self::REASON_REPLACED_BY_ADMIN_API,
         'BulkDeleteWebserviceKeyCommand' => self::REASON_REPLACED_BY_ADMIN_API,
         'GetWebserviceKeyForEditing' => self::REASON_REPLACED_BY_ADMIN_API,
+        // Two CMS page category back office view helpers that cannot be addressed over HTTP:
+        // GetCmsPageCategoryNameForListing takes no id at all and reads id_cms_category off the
+        // current request, falling back to the root category, and GetCmsPageCategoriesForBreadcrumb
+        // returns an iterator-only Breadcrumb whose items expose a CmsPageCategoryId object.
+        'GetCmsPageCategoryNameForListing' => self::REASON_BACK_OFFICE_UI,
+        'GetCmsPageCategoriesForBreadcrumb' => self::REASON_BACK_OFFICE_UI,
+        // The parent of a category is already served by GET /cms-pages/categories/{id}, which
+        // returns parentId. Exposing it a second time under its back office redirection name
+        // would also collide: the query returns a CmsPageCategoryId, which normalizes to the
+        // very key the URI identifier already occupies.
+        'GetCmsPageParentCategoryIdForRedirection' => self::USELESS_DUPLICATE,
+        // The category of a page is already served by GET /cms-pages/{id}, which returns cmsPageCategoryId.
+        // The handler also answers the root category for an unknown page where the API answers 404.
+        'GetCmsCategoryIdForRedirection' => self::USELESS_DUPLICATE,
+        // The SQL manager saves and runs free SELECT queries, and describes the tables of the shop
+        'AddSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'EditSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'DeleteSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'BulkDeleteSqlRequestCommand' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetSqlRequestForEditing' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetSqlRequestExecutionResult' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetDatabaseTablesList' => self::REASON_RAW_DATABASE_ACCESS,
+        'GetDatabaseTableFieldsList' => self::REASON_RAW_DATABASE_ACCESS,
     ];
 
     private const GRID_DEFINITION_NAMESPACE = 'PrestaShop\\PrestaShop\\Core\\Grid\\Definition\\Factory\\';
@@ -94,7 +118,7 @@ class GenerateApiTrackingTableCommand extends Command
         'ProductLightGridDefinitionFactory' => self::USELESS_DUPLICATE,
         'ProductShopsGridDefinitionFactory' => self::USELESS_DUPLICATE,
         'QuickAccessGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
-        'RequestSqlGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
+        'RequestSqlGridDefinitionFactory' => self::REASON_RAW_DATABASE_ACCESS,
         'Security\\Session\\CustomerGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
         'Security\\Session\\EmployeeGridDefinitionFactory' => self::REASON_BACK_OFFICE_UI,
         'Monitoring\\DisabledProductGridDefinitionFactory' => self::REASON_STOCK_MONITORING,

@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 use Tests\Resources\Resetter\LanguageResetter;
@@ -287,5 +288,10 @@ class OrderReturnStateEndpointTest extends ApiTestCase
         }
 
         $this->assertEquals($itemsCount - 2, $this->countItems('/order-return-states', ['order_return_state_read']));
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/order-return-states/bulk-delete', 'orderReturnStateIds', ['order_return_state_write']);
     }
 }

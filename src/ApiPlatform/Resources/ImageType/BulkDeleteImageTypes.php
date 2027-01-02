@@ -54,5 +54,6 @@ class BulkDeleteImageTypes
      */
     #[ApiProperty(openapiContext: ['example' => [1, 3]])]
     #[Assert\NotBlank]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $imageTypeIds;
 }

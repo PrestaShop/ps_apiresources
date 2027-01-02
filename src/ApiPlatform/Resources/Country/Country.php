@@ -235,7 +235,7 @@ class Country
     // Never fires from PrestaShop 9.2.0, the default value is set before the validation
     #[Assert\NotNull(groups: ['Create'])]
     #[Assert\NotBlank(allowNull: true)]
-    #[Assert\All([new Assert\Type('integer'), new Assert\Positive()])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     /**

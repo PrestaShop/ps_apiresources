@@ -76,8 +76,11 @@ class TaxRule
     // exactly one tax rule, so fan-out is rejected here rather than exposing a variable-size response
     #[Assert\GreaterThan(0, groups: ['Create'])]
     public int $countryId;
-
+    /**
+     * @var int[]
+     */
     #[Assert\Count(max: 1, groups: ['Create'])]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\PositiveOrZero()])])]
     public array $stateIds = [0];
 
     // 0 means no tax is associated to this rule (see testListTaxRuleWithoutTax)

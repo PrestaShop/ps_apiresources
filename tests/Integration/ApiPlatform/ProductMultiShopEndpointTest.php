@@ -25,6 +25,7 @@ namespace PsApiResourcesTest\Integration\ApiPlatform;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductType;
 use PrestaShop\PrestaShop\Core\FeatureFlag\FeatureFlagSettings;
 use PrestaShop\PrestaShop\Core\Multistore\MultistoreConfig;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\Resetter\ConfigurationResetter;
 use Tests\Resources\Resetter\FeatureFlagResetter;
@@ -108,7 +109,10 @@ class ProductMultiShopEndpointTest extends ApiTestCase
             'en-US' => 'product-name',
             'fr-FR' => 'nom-produit',
         ],
-        'redirectType' => 'default',
+        'redirectOption' => [
+            'redirectType' => 'default',
+            'redirectTargetId' => 0,
+        ],
         'packStockType' => 3,
         'outOfStockType' => 2,
         'quantity' => 0,
@@ -430,5 +434,17 @@ class ProductMultiShopEndpointTest extends ApiTestCase
             $checkedData,
             $productData
         );
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        // The requests are refused by the validation, before any command: the fixture product 1 is never modified
+        $this->assertIntegerListRejected(Request::METHOD_PATCH, '/products/1/shops', 'associatedShopIds', ['product_write'], requestOptions: [
+            'extra' => [
+                'parameters' => [
+                    'shopId' => self::DEFAULT_SHOP_ID,
+                ],
+            ],
+        ]);
     }
 }

@@ -158,6 +158,7 @@ class Manufacturer
      * @var int[]
      */
     #[Assert\NotBlank(allowNull: true)]
+    #[Assert\All([new Assert\Sequentially([new Assert\Type('integer'), new Assert\Positive()])])]
     public array $shopIds;
 
     #[Assert\Type(type: 'bool')]

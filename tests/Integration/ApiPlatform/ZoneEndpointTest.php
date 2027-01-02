@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace PsApiResourcesTest\Integration\ApiPlatform;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Resources\DatabaseDump;
 
@@ -335,5 +336,12 @@ class ZoneEndpointTest extends ApiTestCase
                 'message' => 'This value should not be null.',
             ],
         ], $validationErrorsResponse);
+    }
+
+    public function testInvalidIntegerLists(): void
+    {
+        $this->assertIntegerListRejected(Request::METHOD_DELETE, '/zones/bulk-delete', 'zoneIds', ['zone_write']);
+        $this->assertIntegerListRejected(Request::METHOD_PUT, '/zones/bulk-update-status', 'zoneIds', ['zone_write']);
+        $this->assertIntegerListRejected(Request::METHOD_POST, '/zones', 'shopIds', ['zone_write']);
     }
 }
